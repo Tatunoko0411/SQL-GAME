@@ -6,6 +6,7 @@ using Common;
 using MiniSql;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using TMPro;
 using UnityEngine.UI;
 
 namespace SqlGame
@@ -18,25 +19,25 @@ namespace SqlGame
     {
         [Header("ヘッダー")]
         public Button backButton;
-        public Text progressText;
+        public TextMeshProUGUI progressText;
         public Button tabStage, tabBook, tabFree;
 
         [Header("左パネル")]
-        public Text listTitle;
+        public TextMeshProUGUI listTitle;
         public GameObject listScroll;
         public RectTransform listContent;
-        public Text dbTitle;
+        public TextMeshProUGUI dbTitle;
         public Button dbResetButton;
         public RectTransform tableTabs;
-        public Text columnsText;
+        public TextMeshProUGUI columnsText;
         public RectTransform dbContent;
 
         [Header("ステージパネル")]
         public GameObject stagePanel;
-        public Text stageTitle, stageDesc;
+        public TextMeshProUGUI stageTitle, stageDesc;
         public RectTransform codeBox;
         public Button runButton, hintButton, bookButton, answerButton, clearButton, prevButton, nextButton;
-        public Text hintText, messageText, sqlText;
+        public TextMeshProUGUI hintText, messageText, sqlText;
 
         [Header("教科書パネル")]
         public GameObject bookPanel;
@@ -44,13 +45,13 @@ namespace SqlGame
 
         [Header("フリーSQLパネル")]
         public GameObject freePanel;
-        public InputField freeInput;
+        public TMP_InputField freeInput;
         public Button freeRunButton;
-        public Text freeMessage;
+        public TextMeshProUGUI freeMessage;
 
         [Header("結果パネル")]
         public GameObject resultPanel;
-        public Text resultTitle;
+        public TextMeshProUGUI resultTitle;
         public RectTransform resultContent;
 
         enum Mode { Stage, Book, Free }
@@ -58,7 +59,7 @@ namespace SqlGame
         int stageIndex, chapterIndex;
         Database viewDb, freeDb, bookDb;
         string viewTable = "customers";
-        readonly List<(string text, string answer, InputField field)> parts = new List<(string, string, InputField)>();
+        readonly List<(string text, string answer, TMP_InputField field)> parts = new List<(string, string, TMP_InputField)>();
         readonly HashSet<int> cleared = new HashSet<int>();
 
         void Start()
@@ -129,7 +130,7 @@ namespace SqlGame
                     int idx = i;
                     var b = UiKit.Button(listContent, "Stage" + (i + 1), StageData.Stages[i].Title + (cleared.Contains(i) ? "  クリア済み" : ""),
                                          i == stageIndex ? "btn_on" : "btn", 17, () => LoadStage(idx)).Size(h: UiKit.BtnH);
-                    var t = b.GetComponentInChildren<Text>(); t.alignment = TextAnchor.MiddleLeft;
+                    var t = b.GetComponentInChildren<TextMeshProUGUI>(); t.alignment = TextAlignmentOptions.Left;
                     if (cleared.Contains(i)) t.color = new Color(1f, 0.95f, 0.3f);
                 }
             }
@@ -140,7 +141,7 @@ namespace SqlGame
                 {
                     int idx = i;
                     var b = UiKit.Button(listContent, "Chapter" + i, Textbook.Chapters[i].Title, i == chapterIndex ? "btn_on" : "btn", 17, () => OpenBook(idx)).Size(h: UiKit.BtnH);
-                    b.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleLeft;
+                    b.GetComponentInChildren<TextMeshProUGUI>().alignment = TextAlignmentOptions.Left;
                 }
             }
         }
@@ -199,7 +200,7 @@ namespace SqlGame
                     if (lines[li].Length > 0)
                     {
                         var t = UiKit.Label(line, "Code", lines[li], 22, UiKit.CodeColor);
-                        t.horizontalOverflow = HorizontalWrapMode.Overflow;
+                        t.textWrappingMode = TextWrappingModes.NoWrap;
                     }
                 }
                 parts.Add((text, null, null));

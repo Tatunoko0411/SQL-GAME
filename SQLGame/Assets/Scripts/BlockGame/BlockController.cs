@@ -3,8 +3,8 @@ using System.Linq;
 using Common;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using TMPro;
 using UnityEngine.UI;
-using static System.Net.Mime.MediaTypeNames;
 
 namespace BlockGame
 {
@@ -20,25 +20,25 @@ namespace BlockGame
 
         [Header("ヘッダー")]
         public Button backButton, notesButton;
-        public Text progressText;
+        public TextMeshProUGUI progressText;
         [Header("左パネル")]
         public RectTransform paletteContent;
         public RectTransform levelContent;
         [Header("プログラム")]
         public GameObject programPanel;
-        public Text blockCountText;
+        public TextMeshProUGUI blockCountText;
         public Button clearAllButton;
         public RectTransform programContent;
         [Header("ステージ")]
         public GameObject stagePanel;
-        public Text levelTitle, levelGoal, messageText, conceptText, hintText;
+        public TextMeshProUGUI levelTitle, levelGoal, messageText, conceptText, hintText;
         public RectTransform gridArea;
         public Button startButton, stepButton, resetButton, nextLevelButton, hintButton;
         public Slider speedSlider;
         [Header("考え方ノート")]
         public GameObject notesPanel;
         public RectTransform notesList;
-        public Text notesTitle, notesBody;
+        public TextMeshProUGUI notesTitle, notesBody;
         public Button notesPrev, notesNext, notesClose;
 
         int levelIndex, noteIndex;
@@ -256,7 +256,7 @@ namespace BlockGame
                 var tt = t;
                 var b = UiKit.Button(paletteContent, "Palette_" + t, Block.Label(t), "block", 18, () => { (target ?? program).Add(new Block(tt)); RebuildProgram(); }).Size(h: UiKit.BtnH);
                 b.targetGraphic.color = ColorOf(t);
-                b.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleLeft;
+                b.GetComponentInChildren<TextMeshProUGUI>().alignment = TextAlignmentOptions.Left;
                 ((RectTransform)b.transform.GetChild(0)).Fill(12);
             }
         }
@@ -270,7 +270,7 @@ namespace BlockGame
                 var b = UiKit.Button(levelContent, "Level" + (i + 1),
                     BlockLevels.Levels[i].Title + (s > 0 ? $"　評価 {s}/3" : ""),
                     i == levelIndex ? "btn_on" : "btn", 16, () => { ShowNotes(false); LoadLevel(idx); }).Size(h: UiKit.BtnH);
-                b.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleLeft;
+                b.GetComponentInChildren<TextMeshProUGUI>().alignment = TextAlignmentOptions.Left;
                 ((RectTransform)b.transform.GetChild(0)).Fill(10);
             }
         }
@@ -327,7 +327,7 @@ namespace BlockGame
             {
                 Bold(img.transform, "くりかえす");
                 UiKit.Button(img.transform, "Minus", "-", "btn", 16, () => { b.Count = Mathf.Max(1, b.Count - 1); RebuildProgram(); }).Size(UiKit.SmallH, UiKit.SmallH - 4);
-                Bold(img.transform, b.Count.ToString()).Size(34).alignment = TextAnchor.MiddleCenter;
+                Bold(img.transform, b.Count.ToString()).Size(34).alignment = TextAlignmentOptions.Center;
                 UiKit.Button(img.transform, "Plus", "+", "btn", 16, () => { b.Count = Mathf.Min(20, b.Count + 1); RebuildProgram(); }).Size(UiKit.SmallH, UiKit.SmallH - 4);
                 Bold(img.transform, "回");
             }
@@ -338,10 +338,10 @@ namespace BlockGame
             UiKit.Button(row, "Delete", "削除", "btn", 14, () => { list.RemoveAt(i); target = program; RebuildProgram(); }).Size(UiKit.SmallW, UiKit.SmallH);
         }
 
-        static Text Bold(Transform parent, string text)
+        static TextMeshProUGUI Bold(Transform parent, string text)
         {
             var t = UiKit.Label(parent, "Text", text, 18, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
-            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            t.textWrappingMode = TextWrappingModes.NoWrap;
             return t;
         }
 
@@ -381,7 +381,7 @@ namespace BlockGame
             {
                 int idx = i;
                 var b = UiKit.Button(notesList, "Note" + i, Notes.Chapters[i].Title, i == noteIndex ? "btn_on" : "btn", 17, () => { noteIndex = idx; RebuildNotes(); }).Size(h: UiKit.BtnH);
-                b.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleLeft;
+                b.GetComponentInChildren<TextMeshProUGUI>().alignment = TextAlignmentOptions.Left;
             }
             notesTitle.text = "考え方ノート: " + Notes.Chapters[noteIndex].Title;
             notesBody.text = Notes.Chapters[noteIndex].Body;

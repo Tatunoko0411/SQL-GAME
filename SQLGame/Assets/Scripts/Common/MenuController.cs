@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using TMPro;
 using UnityEngine.UI;
 
 namespace Common
@@ -10,7 +11,7 @@ namespace Common
         public const string MenuScene = "Menu", SqlScene = "Main", BlockScene = "Scratch";
 
         public Button blockStart, sqlStart, quitButton;
-        public Text blockProgress, sqlProgress;
+        public TextMeshProUGUI blockProgress, sqlProgress;
 
         void Start()
         {
@@ -43,7 +44,7 @@ namespace Common
 
             var title = UiKit.Label(canvas, "Title", "プログラミング学習ゲーム", 46, UiKit.TitleColor, TextAnchor.MiddleCenter, FontStyle.Bold);
             ((RectTransform)title.transform).Anchor(0, 1, 1, 1, 0, -96, 0, 22);
-            title.resizeTextForBestFit = true; title.resizeTextMinSize = 24; title.resizeTextMaxSize = 46;
+            title.enableAutoSizing = true; title.fontSizeMin = 24; title.fontSizeMax = 46;
             var sub = UiKit.Label(canvas, "Subtitle", "学びたいコースを選ぼう", 22, UiKit.TextColor, TextAnchor.MiddleCenter);
             ((RectTransform)sub.transform).Anchor(0, 1, 1, 1, 0, -130, 0, 96);
 
@@ -64,7 +65,7 @@ namespace Common
             return ctl;
         }
 
-        static void Card(Transform parent, string name, string icon, string title, string tag, string desc, out Text progress, out Button start)
+        static void Card(Transform parent, string name, string icon, string title, string tag, string desc, out TextMeshProUGUI progress, out Button start)
         {
             var card = UiKit.Img(parent, name, "panel").Size(440, -1);
             var cle = card.GetComponent<LayoutElement>(); cle.preferredHeight = 400; cle.flexibleHeight = 0; cle.minHeight = 300;

@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
@@ -46,8 +47,43 @@ namespace Common
         public static readonly Color CodeColor = new Color(1f, 0.88f, 0.55f);
         public static readonly Color Good = new Color(0.45f, 1f, 0.55f), Bad = new Color(1f, 0.5f, 0.45f), Warn = new Color(1f, 0.8f, 0.3f), Info = new Color(0.65f, 0.9f, 1f);
 
-        static Font font;
-        public static Font Font => font != null ? font : (font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"));
+        static TMP_FontAsset font;
+        /// <summary>TextMeshPro のフォント。Chalk-S-JP（足りない文字は OS の日本語フォントで補う）。</summary>
+        public static TMP_FontAsset Font
+        {
+            get
+            {
+                if (font != null) return font;
+                font = Resources.Load<TMP_FontAsset>("Fonts/Chalk-S-JP SDF");
+                if (font == null) font = TMP_Settings.defaultFontAsset;
+                JapaneseFont.EnsureFallback(font);
+                return font;
+            }
+        }
+
+        public static TextAlignmentOptions Align(TextAnchor a)
+        {
+            switch (a)
+            {
+                case TextAnchor.UpperLeft: return TextAlignmentOptions.TopLeft;
+                case TextAnchor.UpperCenter: return TextAlignmentOptions.Top;
+                case TextAnchor.UpperRight: return TextAlignmentOptions.TopRight;
+                case TextAnchor.MiddleLeft: return TextAlignmentOptions.Left;
+                case TextAnchor.MiddleCenter: return TextAlignmentOptions.Center;
+                case TextAnchor.MiddleRight: return TextAlignmentOptions.Right;
+                case TextAnchor.LowerLeft: return TextAlignmentOptions.BottomLeft;
+                case TextAnchor.LowerCenter: return TextAlignmentOptions.Bottom;
+                default: return TextAlignmentOptions.BottomRight;
+            }
+        }
+
+        static FontStyles Style(FontStyle s) => s switch
+        {
+            FontStyle.Bold => FontStyles.Bold,
+            FontStyle.Italic => FontStyles.Italic,
+            FontStyle.BoldAndItalic => FontStyles.Bold | FontStyles.Italic,
+            _ => FontStyles.Normal,
+        };
 
         public static Sprite S(string name) => Resources.Load<Sprite>("Art/" + name);
 
@@ -80,31 +116,31 @@ namespace Common
             return img;
         }
 
-        public static Text Label(Transform parent, string name, string text, int size = 18, Color? color = null,
+        public static TextMeshProUGUI Label(Transform parent, string name, string text, int size = 18, Color? color = null,
                                  TextAnchor align = TextAnchor.MiddleLeft, FontStyle style = FontStyle.Normal)
         {
             var rt = Node(name, parent);
-            var t = rt.gameObject.AddComponent<Text>();
+            var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
             t.font = Font; t.text = text; t.fontSize = size; t.color = color ?? TextColor;
-            t.alignment = align; t.fontStyle = style;
-            t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.alignment = Align(align); t.fontStyle = Style(style);
+            t.textWrappingMode = TextWrappingModes.Normal; t.overflowMode = TextOverflowModes.Overflow;
             t.raycastTarget = false;
             return t;
         }
 
-        public static Text Title(Transform parent, string name, string text, int size = 26) => Label(parent, name, text, size, TitleColor, TextAnchor.MiddleLeft, FontStyle.Bold);
+        public static TextMeshProUGUI Title(Transform parent, string name, string text, int size = 26) => Label(parent, name, text, size, TitleColor, TextAnchor.MiddleLeft, FontStyle.Bold);
         /// <summary>横幅が足りないときに文字を自動で縮めるタイトル（ヘッダー用）。</summary>
-        public static Text ShrinkTitle(Transform parent, string name, string text)
+        public static TextMeshProUGUI ShrinkTitle(Transform parent, string name, string text)
         {
             var t = Title(parent, name, text);
-            t.resizeTextForBestFit = true; t.resizeTextMinSize = 14; t.resizeTextMaxSize = 26;
-            t.verticalOverflow = VerticalWrapMode.Truncate;
+            t.enableAutoSizing = true; t.fontSizeMin = 14; t.fontSizeMax = 26;
+            t.overflowMode = TextOverflowModes.Truncate;
             t.Size(-1, 42, 1);
             t.GetComponent<LayoutElement>().minWidth = 0;
             return t;
         }
 
-        public static Text Section(Transform parent, string name, string text) => Label(parent, name, text, 18, SectionColor, TextAnchor.MiddleLeft, FontStyle.Bold).Size(h: LabelH);
+        public static TextMeshProUGUI Section(Transform parent, string name, string text) => Label(parent, name, text, 18, SectionColor, TextAnchor.MiddleLeft, FontStyle.Bold).Size(h: LabelH);
 
         public static Button Button(Transform parent, string name, string label, string sprite = "btn", int size = 18, UnityAction onClick = null)
         {
@@ -123,20 +159,27 @@ namespace Common
             return b;
         }
 
-        public static void SetLabel(this Button b, string text) => b.GetComponentInChildren<Text>().text = text;
+        public static void SetLabel(this Button b, string text) => b.GetComponentInChildren<TextMeshProUGUI>().text = text;
         public static void SetSprite(this Button b, string sprite) { var i = (Image)b.targetGraphic; i.sprite = S(sprite); }
 
-        public static InputField Input(Transform parent, string name, string text = "", int size = 22, bool multiline = false)
+        public static TMP_InputField Input(Transform parent, string name, string text = "", int size = 22, bool multiline = false)
         {
             var img = Img(parent, name, "field");
-            var f = img.gameObject.AddComponent<InputField>();
+            var area = Node("Text Area", img.transform).Fill(8);
+            area.gameObject.AddComponent<RectMask2D>();
+            var f = img.gameObject.AddComponent<TMP_InputField>();
             var ss = f.spriteState; f.transition = Selectable.Transition.SpriteSwap;
             f.spriteState = new SpriteState { highlightedSprite = S("field_focus"), pressedSprite = S("field_focus"), selectedSprite = S("field_focus") };
-            var t = Label(img.transform, "Text", "", size, new Color(0.5f, 1f, 0.65f), multiline ? TextAnchor.UpperLeft : TextAnchor.MiddleCenter, FontStyle.Bold);
-            t.supportRichText = false;
-            ((RectTransform)t.transform).Fill(8);
+            var t = Label(area, "Text", "", size, new Color(0.5f, 1f, 0.65f), multiline ? TextAnchor.UpperLeft : TextAnchor.MiddleCenter, FontStyle.Bold);
+            t.richText = false;
+            if (!multiline) t.textWrappingMode = TextWrappingModes.NoWrap;
+            ((RectTransform)t.transform).Fill();
+            f.textViewport = area;
             f.textComponent = t;
-            f.lineType = multiline ? InputField.LineType.MultiLineNewline : InputField.LineType.SingleLine;
+            f.fontAsset = Font;
+            f.pointSize = size;
+            f.richText = false;
+            f.lineType = multiline ? TMP_InputField.LineType.MultiLineNewline : TMP_InputField.LineType.SingleLine;
             f.caretColor = Color.white;
             f.customCaretColor = true;
             f.text = text;
@@ -252,7 +295,7 @@ namespace Common
         public static void Grid(Transform parent, System.Collections.Generic.IList<string> cols, System.Collections.Generic.IList<object[]> rows, System.Func<object, string> fmt)
         {
             var widths = new float[cols.Count];
-            var texts = new System.Collections.Generic.List<(Text t, int c)>();
+            var texts = new System.Collections.Generic.List<(TextMeshProUGUI t, int c)>();
             Row(parent, "Header", cols.Count, c => cols[c], "head", texts);
             for (int r = 0; r < rows.Count; r++) { var row = rows[r]; Row(parent, "Row" + r, cols.Count, c => fmt(row[c]), "cell", texts); }
             foreach (var (t, c) in texts) widths[c] = Mathf.Max(widths[c], t.preferredWidth + 20, 56);
@@ -260,7 +303,7 @@ namespace Common
             if (rows.Count == 0) Label(parent, "Empty", "（0 行）", 16).Size(h: 28);
         }
 
-        static void Row(Transform parent, string name, int n, System.Func<int, string> text, string sprite, System.Collections.Generic.List<(Text, int)> texts)
+        static void Row(Transform parent, string name, int n, System.Func<int, string> text, string sprite, System.Collections.Generic.List<(TextMeshProUGUI, int)> texts)
         {
             var row = Node(name, parent);
             row.HLayout(2);
@@ -268,7 +311,7 @@ namespace Common
             {
                 var cell = Img(row, "Cell", sprite);
                 var t = Label(cell.transform, "Text", text(c), 16, Color.white, TextAnchor.MiddleLeft, sprite == "head" ? FontStyle.Bold : FontStyle.Normal);
-                t.horizontalOverflow = HorizontalWrapMode.Overflow;
+                t.textWrappingMode = TextWrappingModes.NoWrap;
                 ((RectTransform)t.transform).Fill(8);
                 texts.Add((t, c));
             }
