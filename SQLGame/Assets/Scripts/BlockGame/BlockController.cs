@@ -15,7 +15,8 @@ namespace BlockGame
     public class BlockController : MonoBehaviour
     {
         static readonly Color CMotion = new Color(0.30f, 0.55f, 1f), CLoop = new Color(1f, 0.62f, 0.18f),
-                              CIf = new Color(0.95f, 0.45f, 0.30f), CHat = new Color(1f, 0.82f, 0.25f), CNow = new Color(0.45f, 1f, 0.45f);
+                              CIf = new Color(0.95f, 0.45f, 0.30f), CHat = new Color(1f, 0.82f, 0.25f), CNow = new Color(0.45f, 1f, 0.45f),
+                              CFarm = new Color(0.35f, 0.72f, 0.35f);
 
 
         [Header("ヘッダー")]
@@ -54,11 +55,14 @@ namespace BlockGame
         readonly Dictionary<Block, Image> blockImages = new Dictionary<Block, Image>();
         Image[,] cells;
         Image robotImg, goalImg;
+        readonly Dictionary<(int x, int y), Image> sansaiImgs = new Dictionary<(int, int), Image>();
+        readonly Dictionary<(int x, int y), (Image img, TextMeshProUGUI count)> cowImgs = new Dictionary<(int, int), (Image, TextMeshProUGUI)>();
         float cellSize;
 
         // じゆうにつくるモード（ステージ一覧の最後）
-        enum Tool { Floor, Wall, Start, Goal }
-        static readonly string[] ToolLabels = { "道", "壁", "スタート", "ゴール" };
+        enum Tool { Floor, Wall, Start, Goal, Sansai, Cow }
+        static readonly string[] ToolLabels = { "道", "壁", "スタート", "ゴール", "山菜", "牛" };
+        static readonly char[] ToolChars = { '.', '#', 'S', 'G', 'v', 'c' };
         Tool tool = Tool.Wall;
         Level freeLevel;
         RectTransform editorBar;
@@ -136,7 +140,7 @@ namespace BlockGame
             for (int y = 0; y < w.H; y++)
                 for (int x = 0; x < w.W; x++)
                 {
-                    var img = UiKit.Img(gridArea, $"Cell_{x}_{y}", w.IsWall(x, y) ? "wall" : "floor");
+                    var img = UiKit.Img(gridArea, $"Cell_{x}_{y}", L.Map[y][x] == '#' ? "wall" : "floor");
                     Place(img, x, y, 0, ox, oy);
                     cells[x, y] = img;
                     if (Free)
@@ -148,7 +152,30 @@ namespace BlockGame
                 }
             goalImg = UiKit.Img(gridArea, "Goal", "goal");
             Place(goalImg, w.GX, w.GY, cellSize * 0.08f, ox, oy);
+            sansaiImgs.Clear(); cowImgs.Clear();
+            foreach (var p in w.Sansai) sansaiImgs[p] = UiKit.Img(gridArea, $"Sansai_{p.x}_{p.y}", "sansai");
+            foreach (var p in w.Cows.Keys)
+            {
+                var img = UiKit.Img(gridArea, $"Cow_{p.x}_{p.y}", "cow");
+                var count = UiKit.Label(img.transform, "Count", "", 16, Color.white, TextAnchor.LowerRight, FontStyle.Bold);
+                ((RectTransform)count.transform).Fill();
+                count.outlineWidth = 0.25f; count.outlineColor = new Color32(28, 44, 110, 255);
+                count.raycastTarget = false;
+                cowImgs[p] = (img, count);
+            }
+            PlaceItems(ox, oy);
             robotImg = UiKit.Img(gridArea, "Robot", "robot_1");
+        }
+
+        /// <summary>山菜と牛の絵をマスの上に並べる。</summary>
+        void PlaceItems(float ox, float oy)
+        {
+            foreach (var kv in sansaiImgs) Place(kv.Value, kv.Key.x, kv.Key.y, cellSize * 0.1f, ox, oy);
+            foreach (var kv in cowImgs)
+            {
+                Place(kv.Value.img, kv.Key.x, kv.Key.y, cellSize * 0.04f, ox, oy);
+                kv.Value.count.fontSize = Mathf.Max(11, cellSize * 0.26f);
+            }
         }
 
         Vector2 lastGridSize;
@@ -170,6 +197,7 @@ namespace BlockGame
             for (int y = 0; y < world.H; y++)
                 for (int x = 0; x < world.W; x++) { Place(cells[x, y], x, y, 0, ox, oy); cells[x, y].raycastTarget = Free; }
             Place(goalImg, world.GX, world.GY, cellSize * 0.08f, ox, oy);
+            PlaceItems(ox, oy);
             RefreshWorld();
         }
 
@@ -190,6 +218,13 @@ namespace BlockGame
                 for (int x = 0; x < world.W; x++)
                     if (!world.IsWall(x, y)) cells[x, y].color = visited.Contains((x, y)) ? new Color(0.7f, 1f, 0.85f) : Color.white;
             float ox = -cellSize * world.W / 2, oy = cellSize * world.H / 2;
+            foreach (var kv in sansaiImgs) kv.Value.gameObject.SetActive(world.Sansai.Contains(kv.Key));
+            foreach (var kv in cowImgs)
+            {
+                int n = world.Cows[kv.Key];
+                kv.Value.count.text = $"{n}/{world.MilkPerCow}";
+                kv.Value.count.color = n >= world.MilkPerCow ? UiKit.Good : Color.white;
+            }
             Place(robotImg, world.X, world.Y, cellSize * 0.08f, ox, oy);
             robotImg.sprite = UiKit.S("robot_" + world.Dir);
             robotImg.color = world.Crashed ? new Color(1f, 0.4f, 0.4f) : Color.white;
@@ -237,7 +272,7 @@ namespace BlockGame
             {
                 SetCurrent(exec.Current);
                 RefreshWorld();
-                if (world.Crashed || world.AtGoal) Finish();
+                if (world.Failed || world.Cleared) Finish();
             }
             else Finish();
         }
@@ -253,12 +288,12 @@ namespace BlockGame
         {
             running = false; exec = null;
             RefreshButtons();
-            if (world.AtGoal && Free)
+            if (world.Cleared && Free)
             {
                 Se.Correct();
                 Msg($"ゴール！（ブロック {Block.CountAll(program)} 個、{world.Steps} 回動いた）", UiKit.Good);
             }
-            else if (world.AtGoal)
+            else if (world.Cleared)
             {
                 int n = Block.CountAll(program);
                 if (L.MaxBlocks > 0 && n > L.MaxBlocks) { Msg($"ゴールしましたが、ブロックが {n} 個です。{L.MaxBlocks} 個以内にしてください。", UiKit.Warn); return; }
@@ -269,9 +304,21 @@ namespace BlockGame
                 Msg($"クリア　評価 {s} / 3　{more}", UiKit.Good);
                 RefreshButtons();
             }
+            else if (world.Fail != null) Msg(world.Fail, UiKit.Bad);
             else if (world.Crashed) Msg("壁にぶつかりました。どのブロックで止まったか確認しましょう。", UiKit.Bad);
             else if (runner?.Error != null) Msg(runner.Error, UiKit.Bad);
+            else if (world.AtGoal) Msg(TasksLeft(), new Color(1f, 0.7f, 0.4f));
             else Msg("プログラムは終わりましたが、ゴールに着いていません。", new Color(1f, 0.7f, 0.4f));
+        }
+
+        /// <summary>ゴールに着いたのに仕事が残っているときのメッセージ。</summary>
+        string TasksLeft()
+        {
+            var left = new List<string>();
+            if (world.Sansai.Count > 0) left.Add($"山菜があと {world.Sansai.Count} こ");
+            int cows = world.Cows.Values.Count(n => n < world.MilkPerCow);
+            if (cows > 0) left.Add($"しぼり終わっていない牛が {cows} 頭");
+            return "ゴールに着きましたが、" + string.Join("、", left) + "残っています。";
         }
 
         // ---------------- パレット・ステージ一覧 ----------------
@@ -323,13 +370,15 @@ namespace BlockGame
 
             var r1 = UiKit.Node("Tools", editorBar); r1.HLayout(4); r1.Size(h: UiKit.SmallH);
             UiKit.Label(r1, "Label", "置く:", 15).Size(40);
+            var r1b = UiKit.Node("Tools2", editorBar); r1b.HLayout(4); r1b.Size(h: UiKit.SmallH);
+            UiKit.Node("Indent", r1b).Size(40);
             for (int i = 0; i < ToolLabels.Length; i++)
             {
                 var t = (Tool)i;
-                UiKit.Button(r1, "Tool_" + t, ToolLabels[i], tool == t ? "btn_on" : "btn", 14,
+                UiKit.Button(i < 4 ? r1 : r1b, "Tool_" + t, ToolLabels[i], tool == t ? "btn_on" : "btn", 14,
                              () => { tool = t; RebuildEditorBar(); RefreshButtons(); }).Size(-1, UiKit.SmallH, 1);
             }
-            UiKit.Button(r1, "TurnStart", "向き↻", "btn", 14, () =>
+            UiKit.Button(r1b, "TurnStart", "向き↻", "btn", 14, () =>
             {
                 freeLevel.StartDir = (freeLevel.StartDir + 1) % 4;
                 ApplyFreeMap(freeLevel.Map);
@@ -356,7 +405,7 @@ namespace BlockGame
             if (exec != null) return;
             var g = freeLevel.Map.Select(r => r.ToCharArray()).ToArray();
             char c = g[y][x];
-            char put = tool == Tool.Floor ? '.' : tool == Tool.Wall ? '#' : tool == Tool.Start ? 'S' : 'G';
+            char put = ToolChars[(int)tool];
             if (c == put) return;
             // スタートとゴールは 1 つだけ。消してしまわないように、上書きは「移動」でだけできる
             if ((c == 'S' || c == 'G') && put != 'S' && put != 'G') { Msg("スタートとゴールは消せません。別の場所に置き直すと移動します。", UiKit.Warn); return; }
@@ -509,7 +558,8 @@ namespace BlockGame
         }
 
         static Color ColorOf(BlockType t) =>
-            t == BlockType.Repeat || t == BlockType.UntilGoal ? CLoop : t == BlockType.IfWall ? CIf : CMotion;
+            t == BlockType.Repeat || t == BlockType.UntilGoal ? CLoop : t == BlockType.IfWall ? CIf :
+            t == BlockType.Pick || t == BlockType.Milk ? CFarm : CMotion;
 
         // ---------------- 考え方ノート ----------------
         void ShowNotes(bool on)

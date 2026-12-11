@@ -3,10 +3,10 @@ using System.Linq;
 
 namespace BlockGame
 {
-    public enum BlockType { Move, TurnLeft, TurnRight, Repeat, UntilGoal, IfWall }
+    public enum BlockType { Move, TurnLeft, TurnRight, Repeat, UntilGoal, IfWall, Pick, Milk }
 
     /// <summary>「もし◯◯なら」「◯◯までくりかえす」で選べる条件。</summary>
-    public enum Cond { WallAhead, WallRight, WallLeft, PathAhead, PathRight, PathLeft, AtGoal }
+    public enum Cond { WallAhead, WallRight, WallLeft, PathAhead, PathRight, PathLeft, AtGoal, Sansai, CowAhead }
 
     public class Block
     {
@@ -35,6 +35,8 @@ namespace BlockGame
                 case Cond.PathRight: return "右が道";
                 case Cond.PathLeft: return "左が道";
                 case Cond.AtGoal: return "ゴール";
+                case Cond.Sansai: return "足元に山菜";
+                case Cond.CowAhead: return "前が牛";
             }
             return c.ToString();
         }
@@ -51,6 +53,8 @@ namespace BlockGame
                 case BlockType.Repeat: return "くりかえす (回数)";
                 case BlockType.UntilGoal: return "ゴールまでくりかえす";
                 case BlockType.IfWall: return "もし 前が壁 なら";
+                case BlockType.Pick: return "山菜をとる";
+                case BlockType.Milk: return "乳をしぼる";
             }
             return t.ToString();
         }
@@ -63,12 +67,13 @@ namespace BlockGame
         public string Title;
         public string Goal;      // このステージでやること
         public string Concept;   // 学ぶ考え方
-        public string[] Map;     // '#'=壁 '.'=道 'S'=スタート 'G'=ゴール
+        public string[] Map;     // '#'=壁 '.'=道 'S'=スタート 'G'=ゴール 'v'=山菜 'c'=牛
         public int StartDir;     // 0=上 1=右 2=下 3=左
         public BlockType[] Allowed;
         public int MaxBlocks;    // 0 = 制限なし
         public int Best;         // 最少ブロック数（評価3の基準）
         public string Hint;
+        public int MilkPerCow = 3; // 牛 1 頭からしぼる回数
     }
 
     public class World
@@ -79,6 +84,14 @@ namespace BlockGame
         public int X, Y, Dir, GX, GY, Steps;
         public bool Crashed;
         public readonly List<(int x, int y)> Visited = new List<(int, int)>();
+        /// <summary>まだとっていない山菜の場所。</summary>
+        public readonly HashSet<(int x, int y)> Sansai = new HashSet<(int, int)>();
+        /// <summary>牛の場所と、しぼった回数。</summary>
+        public readonly Dictionary<(int x, int y), int> Cows = new Dictionary<(int, int), int>();
+        public readonly int MilkPerCow;
+        public int Picked;
+        /// <summary>失敗したときの理由（壁にぶつかった以外）。</summary>
+        public string Fail;
 
         public World(Level l)
         {
@@ -91,12 +104,18 @@ namespace BlockGame
                     wall[x, y] = c == '#';
                     if (c == 'S') { X = x; Y = y; }
                     if (c == 'G') { GX = x; GY = y; }
+                    if (c == 'v') Sansai.Add((x, y));
+                    if (c == 'c') Cows[(x, y)] = 0;
                 }
             Dir = l.StartDir;
+            MilkPerCow = l.MilkPerCow;
             Visited.Add((X, Y));
         }
 
-        public bool IsWall(int x, int y) => x < 0 || y < 0 || x >= W || y >= H || wall[x, y];
+        /// <summary>通れないマス（壁・牛・マップの外）。</summary>
+        public bool IsWall(int x, int y) => x < 0 || y < 0 || x >= W || y >= H || wall[x, y] || Cows.ContainsKey((x, y));
+        public bool IsCow(int x, int y) => Cows.ContainsKey((x, y));
+        (int x, int y) Ahead => (X + DX[Dir], Y + DY[Dir]);
         public bool WallAhead => WallAt(0);
         /// <summary>rel: 0=前 1=右 3=左 から見た隣のマスが壁か。</summary>
         public bool WallAt(int rel) { int d = (Dir + rel) % 4; return IsWall(X + DX[d], Y + DY[d]); }
@@ -112,16 +131,39 @@ namespace BlockGame
                 case Cond.PathRight: return !WallAt(1);
                 case Cond.PathLeft: return !WallAt(3);
                 case Cond.AtGoal: return AtGoal;
+                case Cond.Sansai: return Sansai.Contains((X, Y));
+                case Cond.CowAhead: return Cows.ContainsKey(Ahead);
             }
             return false;
         }
         public bool AtGoal => X == GX && Y == GY;
+        public bool HasTasks => Sansai.Count > 0 || Cows.Count > 0;
+        public bool TasksDone => Sansai.Count == 0 && Cows.Values.All(n => n >= MilkPerCow);
+        /// <summary>ゴールに着いて、山菜とりや乳しぼりも全部終わった。</summary>
+        public bool Cleared => AtGoal && TasksDone;
+        public bool Failed => Crashed || Fail != null;
+        public int Milked => Cows.Values.Sum();
 
         public void Move()
         {
+            if (Cows.ContainsKey(Ahead)) { Crashed = true; Fail = "牛にぶつかりました。牛のいるマスには入れません。"; return; }
             if (WallAhead) { Crashed = true; return; }
             X += DX[Dir]; Y += DY[Dir];
             Visited.Add((X, Y));
+        }
+
+        public void Pick()
+        {
+            if (!Sansai.Remove((X, Y))) { Fail = "ここには山菜がありません。山菜のあるマスの上でとろう。"; return; }
+            Picked++;
+        }
+
+        public void Milk()
+        {
+            var a = Ahead;
+            if (!Cows.TryGetValue(a, out int n)) { Fail = "前に牛がいません。牛のほうを向いてからしぼろう。"; return; }
+            if (n >= MilkPerCow) { Fail = $"この牛はもう乳が出ません（1 頭 {MilkPerCow} 回まで）。しぼりすぎです。"; return; }
+            Cows[a] = n + 1;
         }
     }
 
@@ -135,7 +177,7 @@ namespace BlockGame
 
         public Runner(World world) { w = world; }
 
-        bool Finished => w.AtGoal || w.Crashed || Error != null;
+        bool Finished => w.Cleared || w.Failed || Error != null;
 
         public IEnumerable<Block> Run(List<Block> program) => Exec(program);
 
@@ -149,6 +191,8 @@ namespace BlockGame
                     case BlockType.Move: w.Move(); w.Steps++; yield return b; break;
                     case BlockType.TurnLeft: w.Dir = (w.Dir + 3) % 4; w.Steps++; yield return b; break;
                     case BlockType.TurnRight: w.Dir = (w.Dir + 1) % 4; w.Steps++; yield return b; break;
+                    case BlockType.Pick: w.Pick(); w.Steps++; yield return b; break;
+                    case BlockType.Milk: w.Milk(); w.Steps++; yield return b; break;
                     case BlockType.Repeat:
                         for (int i = 0; i < b.Count && !Finished; i++)
                             foreach (var x in Exec(b.Body)) yield return x;
@@ -176,6 +220,10 @@ namespace BlockGame
         static readonly BlockType[] Basic = { BlockType.Move, BlockType.TurnLeft, BlockType.TurnRight };
         static readonly BlockType[] Loop = { BlockType.Move, BlockType.TurnLeft, BlockType.TurnRight, BlockType.Repeat };
         static readonly BlockType[] All = { BlockType.Move, BlockType.TurnLeft, BlockType.TurnRight, BlockType.Repeat, BlockType.UntilGoal, BlockType.IfWall };
+        static readonly BlockType[] PickLoop = { BlockType.Move, BlockType.TurnLeft, BlockType.TurnRight, BlockType.Repeat, BlockType.Pick };
+        static readonly BlockType[] PickAll = { BlockType.Move, BlockType.TurnLeft, BlockType.TurnRight, BlockType.Repeat, BlockType.UntilGoal, BlockType.IfWall, BlockType.Pick };
+        static readonly BlockType[] MilkLoop = { BlockType.Move, BlockType.TurnLeft, BlockType.TurnRight, BlockType.Repeat, BlockType.Milk };
+        static readonly BlockType[] Farm = { BlockType.Move, BlockType.TurnLeft, BlockType.TurnRight, BlockType.Repeat, BlockType.UntilGoal, BlockType.IfWall, BlockType.Pick, BlockType.Milk };
 
         public static readonly List<Level> Levels = new List<Level>
         {
@@ -239,6 +287,36 @@ namespace BlockGame
                 Map = new[] { "######G", "#####..", "####..#", "###..##", "##..###", "#..####", "S.#####" }, StartDir = 1,
                 Allowed = All, MaxBlocks = 5, Best = 5,
                 Hint = "回数がわからなくても「ゴールまでくりかえす」が使える。" },
+            new Level {
+                Title = "11. 山菜とり", Goal = "山菜を全部とってからゴールへ（5 個以内）。",
+                Concept = "新しい命令：「山菜をとる」は、山菜のあるマスの上で使います。動く命令と組み合わせて、パターンを見つけよう。",
+                Map = new[] { "Sv.v.vG" }, StartDir = 1,
+                Allowed = PickLoop, MaxBlocks = 5, Best = 4,
+                Hint = "くりかえす 3 回 { 進む, 山菜をとる, 進む }" },
+            new Level {
+                Title = "12. 山菜はどこ？", Goal = "山菜がバラバラ。全部とってゴールへ（4 個以内）。",
+                Concept = "条件分岐：「もし 足元に山菜 なら とる」で、山菜がある所だけとれます。「もし」の条件を押して切り替えよう。",
+                Map = new[] { "S.vv.v.vG" }, StartDir = 1,
+                Allowed = PickAll, MaxBlocks = 4, Best = 4,
+                Hint = "ゴールまでくりかえす { 進む, もし 足元に山菜 なら 山菜をとる }" },
+            new Level {
+                Title = "13. 乳しぼり", Goal = "牛の乳を 3 回しぼってからゴールへ（8 個以内）。",
+                Concept = "反復：「乳をしぼる」は牛のほうを向いて使います。3 回しぼるなら「くりかえす 3 回」。しぼりすぎに注意！",
+                Map = new[] { "##c##", "S...G" }, StartDir = 1,
+                Allowed = MilkLoop, MaxBlocks = 8, Best = 8,
+                Hint = "進む, 進む, 左を向く, くりかえす 3 回 { 乳をしぼる }, 右を向く, 進む, 進む" },
+            new Level {
+                Title = "14. 牛舎めぐり", Goal = "3 頭の牛を 3 回ずつしぼろう（7 個以内）。",
+                Concept = "入れ子のループ：「1 頭ぶんの仕事」をループにして、それをさらに牛の数だけくりかえします。",
+                Map = new[] { "#c#c#c#", "S.....G" }, StartDir = 1,
+                Allowed = MilkLoop, MaxBlocks = 7, Best = 7,
+                Hint = "くりかえす 3 回 { 進む, 左を向く, くりかえす 3 回 { 乳をしぼる }, 右を向く, 進む }" },
+            new Level {
+                Title = "15. 牧場のいちにち", Goal = "山菜をとって、牛の乳もしぼってゴールへ（9 個以内）。",
+                Concept = "まとめ：条件分岐を 2 つ使うと、山菜や牛がどこにいても対応できるプログラムになります。",
+                Map = new[] { "#c#c##c#", "Sv.vv.vG" }, StartDir = 1,
+                Allowed = Farm, MaxBlocks = 9, Best = 9,
+                Hint = "ゴールまでくりかえす { 進む, 左を向く, もし 前が牛 なら くりかえす 3 回 { 乳をしぼる }, 右を向く, もし 足元に山菜 なら 山菜をとる }" },
         };
     }
 
@@ -248,7 +326,7 @@ namespace BlockGame
         const string MapKey = "block_free_map", DirKey = "block_free_dir", ProgKey = "block_free_prog";
         public const int MinSize = 3, MaxSize = 10;
         public static readonly BlockType[] AllBlocks =
-            { BlockType.Move, BlockType.TurnLeft, BlockType.TurnRight, BlockType.Repeat, BlockType.UntilGoal, BlockType.IfWall };
+            { BlockType.Move, BlockType.TurnLeft, BlockType.TurnRight, BlockType.Repeat, BlockType.UntilGoal, BlockType.IfWall, BlockType.Pick, BlockType.Milk };
 
         static readonly string[] DefaultMap = { "S......", ".......", ".......", ".......", ".......", ".......", "......G" };
 
@@ -290,10 +368,10 @@ namespace BlockGame
             int w = map[0].Length;
             if (w < MinSize || w > MaxSize || map.Any(r => r.Length != w)) return false;
             string all = string.Concat(map);
-            return all.Count(c => c == 'S') == 1 && all.Count(c => c == 'G') == 1 && all.All(c => "#.SG".IndexOf(c) >= 0);
+            return all.Count(c => c == 'S') == 1 && all.Count(c => c == 'G') == 1 && all.All(c => "#.SGvc".IndexOf(c) >= 0);
         }
 
-        // ---- プログラムの保存（M=進む L=左 R=右 P3(...)=くりかえす U(...)=ゴールまで I(...|...)=もし） ----
+        // ---- プログラムの保存（M=進む L=左 R=右 T=山菜をとる K=乳をしぼる P3(...)=くりかえす U(...)=ゴールまで I(...|...)=もし） ----
         public static void SaveProgram(List<Block> program)
         {
             UnityEngine.PlayerPrefs.SetString(ProgKey, Encode(program));
@@ -315,6 +393,8 @@ namespace BlockGame
                     case BlockType.Move: sb.Append('M'); break;
                     case BlockType.TurnLeft: sb.Append('L'); break;
                     case BlockType.TurnRight: sb.Append('R'); break;
+                    case BlockType.Pick: sb.Append('T'); break;
+                    case BlockType.Milk: sb.Append('K'); break;
                     case BlockType.Repeat: sb.Append('P').Append(b.Count).Append('(').Append(Encode(b.Body)).Append(')'); break;
                     case BlockType.UntilGoal: sb.Append('U').Append((int)b.Cond).Append('(').Append(Encode(b.Body)).Append(')'); break;
                     case BlockType.IfWall: sb.Append('I').Append((int)b.Cond).Append('(').Append(Encode(b.Body)).Append('|').Append(Encode(b.Else)).Append(')'); break;
@@ -333,6 +413,8 @@ namespace BlockGame
                     case 'M': list.Add(new Block(BlockType.Move)); break;
                     case 'L': list.Add(new Block(BlockType.TurnLeft)); break;
                     case 'R': list.Add(new Block(BlockType.TurnRight)); break;
+                    case 'T': list.Add(new Block(BlockType.Pick)); break;
+                    case 'K': list.Add(new Block(BlockType.Milk)); break;
                     case 'P':
                     {
                         int n = 0;
@@ -392,6 +474,8 @@ namespace BlockGame
 "状況によってやることを変えることを「条件分岐」といいます。\n\n  もし 雨 なら 傘を持つ\n  でなければ 帽子をかぶる\n\nロボットなら「もし 前が壁 なら 曲がる、でなければ 進む」。\nブロックの「前が壁」の部分を押すと、右が壁・左が道・ゴール などに条件を切り替えられます。\n条件分岐とループを組み合わせると、道の形が変わっても動けるプログラムが作れます。" },
             new Note { Title = "デバッグ", Body =
 "プログラムの間違い（バグ）を見つけて直すことを「デバッグ」といいます。\nプロのプログラマーも、時間の多くをデバッグに使っています。失敗は普通のことです！\n\nデバッグのコツ:\n 1. 「1 ステップ」ボタンで 1 つずつ動かして観察する\n 2. どのブロックで思っていた動きと違ったかを見つける\n 3. なぜそうなったかを考えて、1 か所ずつ直す" },
+            new Note { Title = "牧場のしごと", Body =
+"ステージ 11 からは、ロボットが牧場で働きます。\n\n・山菜をとる … 山菜のあるマスの上で使う\n・乳をしぼる … 牛のほうを向いて使う（1 頭 3 回まで）\n\n牛のいるマスには入れません。「前が牛」「足元に山菜」の条件を「もし」に使うと、\n山菜や牛がどこにあっても動けるプログラムが作れます。\n\n「何回しぼる？」「どこでとる？」と、命令の回数と場所を考えるのがポイントです。" },
             new Note { Title = "SQL とのつながり", Body =
 "SQL も「コンピュータへの命令」ですが、書き方が少し違います。\n\n・ブロックプログラミング … 「どうやって」動くかを手順で書く（手続き型）\n・SQL … 「何が欲しいか」を書くと、やり方はデータベースが考えてくれる（宣言型）\n\nでも考え方は共通しています。\n ・WHERE は条件分岐に似ている（条件に合う行だけ選ぶ）\n ・SELECT はすべての行に対してくりかえし処理をしているようなもの\n両方を学ぶと、プログラムの考え方がもっとよくわかります。" },
         };
