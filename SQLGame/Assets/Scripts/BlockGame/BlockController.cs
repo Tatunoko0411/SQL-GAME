@@ -19,7 +19,7 @@ namespace BlockGame
 
 
         [Header("ヘッダー")]
-        public Button backButton, notesButton;
+        public Button backButton, notesButton, settingsButton;
         public TextMeshProUGUI progressText;
         [Header("左パネル")]
         public RectTransform paletteContent;
@@ -56,24 +56,36 @@ namespace BlockGame
         Image robotImg, goalImg;
         float cellSize;
 
-        Level L => BlockLevels.Levels[levelIndex];
+        // じゆうにつくるモード（ステージ一覧の最後）
+        enum Tool { Floor, Wall, Start, Goal }
+        static readonly string[] ToolLabels = { "道", "壁", "スタート", "ゴール" };
+        Tool tool = Tool.Wall;
+        Level freeLevel;
+        RectTransform editorBar;
+
+        bool Free => levelIndex == BlockLevels.Levels.Count;
+        Level L => Free ? freeLevel : BlockLevels.Levels[levelIndex];
 
         void Start()
         {
             for (int i = 0; i < BlockLevels.Levels.Count; i++) stars[i] = PlayerPrefs.GetInt("block_clear_" + i, 0);
             backButton.onClick.AddListener(() => SceneManager.LoadScene(MenuController.MenuScene));
             notesButton.onClick.AddListener(() => ShowNotes(!notesPanel.activeSelf));
+            if (settingsButton == null) settingsButton = SettingsPanel.AddHeaderButton(backButton.transform.parent);
+            settingsButton.onClick.AddListener(SettingsPanel.Open);
             notesClose.onClick.AddListener(() => ShowNotes(false));
             notesPrev.onClick.AddListener(() => { noteIndex--; RebuildNotes(); });
             notesNext.onClick.AddListener(() => { noteIndex++; RebuildNotes(); });
             clearAllButton.onClick.AddListener(() => { program.Clear(); target = program; RebuildProgram(); });
+            startButton.MarkDecide(); nextLevelButton.MarkDecide();
             startButton.onClick.AddListener(() => StartRun(true));
             stepButton.onClick.AddListener(() => { if (exec == null) StartRun(false); else Advance(); });
             resetButton.onClick.AddListener(() => { ResetWorld(); Msg("", Color.white); });
             nextLevelButton.onClick.AddListener(() => LoadLevel(levelIndex + 1));
             hintButton.onClick.AddListener(() => hintText.gameObject.SetActive(!hintText.gameObject.activeSelf));
+            freeLevel = FreeStage.Load();
             ShowNotes(false);
-            LoadLevel(Mathf.Clamp(PlayerPrefs.GetInt("block_current", 0), 0, BlockLevels.Levels.Count - 1));
+            LoadLevel(Mathf.Clamp(PlayerPrefs.GetInt("block_current", 0), 0, BlockLevels.Levels.Count));
         }
 
         void Update()
@@ -88,14 +100,16 @@ namespace BlockGame
         {
             levelIndex = i;
             PlayerPrefs.SetInt("block_current", i);
-            program = new List<Block>();
+            program = Free ? FreeStage.LoadProgram() : new List<Block>();
             target = program;
             levelTitle.text = L.Title;
             levelGoal.text = L.Goal;
             conceptText.text = L.Concept;
             hintText.text = "ヒント: " + L.Hint;
             hintText.gameObject.SetActive(false);
+            hintButton.gameObject.SetActive(!Free);
             Msg("", Color.white);
+            RebuildEditorBar();
             BuildGrid();
             ResetWorld();
             RebuildPalette();
@@ -125,6 +139,12 @@ namespace BlockGame
                     var img = UiKit.Img(gridArea, $"Cell_{x}_{y}", w.IsWall(x, y) ? "wall" : "floor");
                     Place(img, x, y, 0, ox, oy);
                     cells[x, y] = img;
+                    if (Free)
+                    {
+                        int cx = x, cy = y;
+                        img.raycastTarget = true;
+                        img.gameObject.AddComponent<Button>().onClick.AddListener(() => EditCell(cx, cy));
+                    }
                 }
             goalImg = UiKit.Img(gridArea, "Goal", "goal");
             Place(goalImg, w.GX, w.GY, cellSize * 0.08f, ox, oy);
@@ -148,7 +168,7 @@ namespace BlockGame
             ComputeCellSize(world);
             float ox = -cellSize * world.W / 2, oy = cellSize * world.H / 2;
             for (int y = 0; y < world.H; y++)
-                for (int x = 0; x < world.W; x++) Place(cells[x, y], x, y, 0, ox, oy);
+                for (int x = 0; x < world.W; x++) { Place(cells[x, y], x, y, 0, ox, oy); cells[x, y].raycastTarget = Free; }
             Place(goalImg, world.GX, world.GY, cellSize * 0.08f, ox, oy);
             RefreshWorld();
         }
@@ -183,6 +203,8 @@ namespace BlockGame
             clearAllButton.interactable = idle;
             foreach (var b in paletteContent.GetComponentsInChildren<Button>()) b.interactable = idle;
             foreach (var b in programContent.GetComponentsInChildren<Button>()) b.interactable = idle;
+            if (editorBar != null) foreach (var b in editorBar.GetComponentsInChildren<Button>()) b.interactable = idle;
+            if (Free && cells != null) foreach (var c in cells) { var cb = c.GetComponent<Button>(); if (cb != null) cb.interactable = idle; }
             int n = Block.CountAll(program);
             blockCountText.text = L.MaxBlocks > 0 ? $"ブロック {n} / {L.MaxBlocks}" : $"ブロック {n} 個";
             blockCountText.color = L.MaxBlocks > 0 && n > L.MaxBlocks ? UiKit.Bad : UiKit.SectionColor;
@@ -192,7 +214,7 @@ namespace BlockGame
         void Msg(string m, Color c)
         {
             messageText.text = m; messageText.color = c;
-            nextLevelButton.gameObject.SetActive(m.StartsWith("クリア") && levelIndex < BlockLevels.Levels.Count - 1);
+            nextLevelButton.gameObject.SetActive(!Free && m.StartsWith("クリア") && levelIndex < BlockLevels.Levels.Count - 1);
         }
 
         // ---------------- 実行 ----------------
@@ -231,13 +253,19 @@ namespace BlockGame
         {
             running = false; exec = null;
             RefreshButtons();
-            if (world.AtGoal)
+            if (world.AtGoal && Free)
+            {
+                Se.Correct();
+                Msg($"ゴール！（ブロック {Block.CountAll(program)} 個、{world.Steps} 回動いた）", UiKit.Good);
+            }
+            else if (world.AtGoal)
             {
                 int n = Block.CountAll(program);
                 if (L.MaxBlocks > 0 && n > L.MaxBlocks) { Msg($"ゴールしましたが、ブロックが {n} 個です。{L.MaxBlocks} 個以内にしてください。", UiKit.Warn); return; }
                 int s = n <= L.Best ? 3 : n <= L.Best + 2 ? 2 : 1;
                 if (s > stars[levelIndex]) { stars[levelIndex] = s; PlayerPrefs.SetInt("block_clear_" + levelIndex, s); PlayerPrefs.Save(); RebuildLevels(); }
                 string more = s < 3 ? $"（ブロック {n} 個。{L.Best} 個でもできるよ）" : "（最少のブロック数です）";
+                Se.Correct();
                 Msg($"クリア　評価 {s} / 3　{more}", UiKit.Good);
                 RefreshButtons();
             }
@@ -269,10 +297,107 @@ namespace BlockGame
                 int idx = i, s = stars[i];
                 var b = UiKit.Button(levelContent, "Level" + (i + 1),
                     BlockLevels.Levels[i].Title + (s > 0 ? $"　評価 {s}/3" : ""),
-                    i == levelIndex ? "btn_on" : "btn", 16, () => { ShowNotes(false); LoadLevel(idx); }).Size(h: UiKit.BtnH);
+                    i == levelIndex ? "btn_on" : "btn", 16, () => { ShowNotes(false); LoadLevel(idx); }).MarkDecide().Size(h: UiKit.BtnH);
                 b.GetComponentInChildren<TextMeshProUGUI>().alignment = TextAlignmentOptions.Left;
                 ((RectTransform)b.transform.GetChild(0)).Fill(10);
             }
+            int fi = BlockLevels.Levels.Count;
+            var fb = UiKit.Button(levelContent, "FreeMode", "じゆうにつくる", Free ? "btn_on" : "btn_run", 16,
+                                  () => { ShowNotes(false); LoadLevel(fi); }).MarkDecide().Size(h: UiKit.BtnH);
+            fb.GetComponentInChildren<TextMeshProUGUI>().alignment = TextAlignmentOptions.Left;
+            ((RectTransform)fb.transform.GetChild(0)).Fill(10);
+        }
+
+        // ---------------- じゆうにつくる：マップ編集 ----------------
+        void RebuildEditorBar()
+        {
+            if (editorBar == null)
+            {
+                editorBar = UiKit.Node("FreeEditor", gridArea.parent);
+                editorBar.VLayout(4);
+                editorBar.SetSiblingIndex(gridArea.GetSiblingIndex());
+            }
+            editorBar.gameObject.SetActive(Free);
+            if (!Free) return;
+            UiKit.Clear(editorBar);
+
+            var r1 = UiKit.Node("Tools", editorBar); r1.HLayout(4); r1.Size(h: UiKit.SmallH);
+            UiKit.Label(r1, "Label", "置く:", 15).Size(40);
+            for (int i = 0; i < ToolLabels.Length; i++)
+            {
+                var t = (Tool)i;
+                UiKit.Button(r1, "Tool_" + t, ToolLabels[i], tool == t ? "btn_on" : "btn", 14,
+                             () => { tool = t; RebuildEditorBar(); RefreshButtons(); }).Size(-1, UiKit.SmallH, 1);
+            }
+            UiKit.Button(r1, "TurnStart", "向き↻", "btn", 14, () =>
+            {
+                freeLevel.StartDir = (freeLevel.StartDir + 1) % 4;
+                ApplyFreeMap(freeLevel.Map);
+            }).Size(-1, UiKit.SmallH, 1);
+
+            int w = freeLevel.Map[0].Length, h = freeLevel.Map.Length;
+            var r2 = UiKit.Node("Size", editorBar); r2.HLayout(4); r2.Size(h: UiKit.SmallH);
+            SizeControl(r2, "よこ", w, d => ResizeFree(w + d, h));
+            SizeControl(r2, "たて", h, d => ResizeFree(w, h + d));
+            UiKit.Spacer(r2);
+            UiKit.Button(r2, "ClearMap", "まっさら", "btn", 14, () => ApplyFreeMap(FreeStage.Blank(w, h))).Size(90, UiKit.SmallH);
+        }
+
+        void SizeControl(Transform row, string label, int value, System.Action<int> change)
+        {
+            UiKit.Label(row, "Label", label, 15).Size(36);
+            UiKit.Button(row, "Minus", "-", "btn", 16, () => change(-1)).Size(UiKit.SmallH, UiKit.SmallH).GetComponent<Button>().interactable = value > FreeStage.MinSize;
+            UiKit.Label(row, "Value", value.ToString(), 16, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold).Size(28);
+            UiKit.Button(row, "Plus", "+", "btn", 16, () => change(1)).Size(UiKit.SmallH, UiKit.SmallH).GetComponent<Button>().interactable = value < FreeStage.MaxSize;
+        }
+
+        void EditCell(int x, int y)
+        {
+            if (exec != null) return;
+            var g = freeLevel.Map.Select(r => r.ToCharArray()).ToArray();
+            char c = g[y][x];
+            char put = tool == Tool.Floor ? '.' : tool == Tool.Wall ? '#' : tool == Tool.Start ? 'S' : 'G';
+            if (c == put) return;
+            // スタートとゴールは 1 つだけ。消してしまわないように、上書きは「移動」でだけできる
+            if ((c == 'S' || c == 'G') && put != 'S' && put != 'G') { Msg("スタートとゴールは消せません。別の場所に置き直すと移動します。", UiKit.Warn); return; }
+            if (c == 'S' && put == 'G' || c == 'G' && put == 'S') { Msg("スタートとゴールは同じ場所に置けません。", UiKit.Warn); return; }
+            if (put == 'S' || put == 'G')
+                foreach (var row in g) for (int i = 0; i < row.Length; i++) if (row[i] == put) row[i] = '.';
+            g[y][x] = put;
+            ApplyFreeMap(g.Select(r => new string(r)).ToArray());
+        }
+
+        void ResizeFree(int w, int h)
+        {
+            w = Mathf.Clamp(w, FreeStage.MinSize, FreeStage.MaxSize);
+            h = Mathf.Clamp(h, FreeStage.MinSize, FreeStage.MaxSize);
+            var old = freeLevel.Map;
+            var g = new char[h][];
+            for (int y = 0; y < h; y++)
+            {
+                g[y] = new char[w];
+                for (int x = 0; x < w; x++) g[y][x] = y < old.Length && x < old[0].Length ? old[y][x] : '.';
+            }
+            // 小さくして切れてしまったスタート・ゴールは、空いている角に置き直す
+            bool Has(char c) => g.Any(r => r.Contains(c));
+            void PutCorner(char c)
+            {
+                foreach (var (x, y) in new[] { (0, 0), (w - 1, h - 1), (w - 1, 0), (0, h - 1) })
+                    if (g[y][x] != 'S' && g[y][x] != 'G') { g[y][x] = c; return; }
+            }
+            if (!Has('S')) PutCorner('S');
+            if (!Has('G')) PutCorner('G');
+            ApplyFreeMap(g.Select(r => new string(r)).ToArray());
+        }
+
+        void ApplyFreeMap(string[] map)
+        {
+            freeLevel.Map = map;
+            FreeStage.Save(freeLevel);
+            Msg("", Color.white);
+            RebuildEditorBar();
+            BuildGrid();
+            ResetWorld();
         }
 
         // ---------------- プログラム表示 ----------------
@@ -285,6 +410,7 @@ namespace BlockGame
             ((RectTransform)ht.transform).Fill(12);
             DrawList(program, 0);
             Slot(program, 0);
+            if (Free) FreeStage.SaveProgram(program);
             RefreshButtons();
         }
 
@@ -331,11 +457,32 @@ namespace BlockGame
                 UiKit.Button(img.transform, "Plus", "+", "btn", 16, () => { b.Count = Mathf.Min(20, b.Count + 1); RebuildProgram(); }).Size(UiKit.SmallH, UiKit.SmallH - 4);
                 Bold(img.transform, "回");
             }
-            else Bold(img.transform, b.Type == BlockType.IfWall ? "もし 前が壁 なら" : Block.Label(b.Type));
+            else if (b.Type == BlockType.IfWall)
+            {
+                Bold(img.transform, "もし");
+                CondButton(img.transform, b);
+                Bold(img.transform, "なら");
+            }
+            else if (b.Type == BlockType.UntilGoal)
+            {
+                CondButton(img.transform, b);
+                Bold(img.transform, "までくりかえす");
+            }
+            else Bold(img.transform, Block.Label(b.Type));
 
             UiKit.Button(row, "Up", "上へ", "btn", 14, () => { if (i > 0) { (list[i - 1], list[i]) = (list[i], list[i - 1]); RebuildProgram(); } }).Size(UiKit.SmallW, UiKit.SmallH);
             UiKit.Button(row, "Down", "下へ", "btn", 14, () => { if (i < list.Count - 1) { (list[i + 1], list[i]) = (list[i], list[i + 1]); RebuildProgram(); } }).Size(UiKit.SmallW, UiKit.SmallH);
             UiKit.Button(row, "Delete", "削除", "btn", 14, () => { list.RemoveAt(i); target = program; RebuildProgram(); }).Size(UiKit.SmallW, UiKit.SmallH);
+        }
+
+        /// <summary>押すたびに条件が切り替わるボタン（前が壁 → 右が壁 → … → ゴール → 前が壁）。</summary>
+        void CondButton(Transform parent, Block b)
+        {
+            UiKit.Button(parent, "Cond", Block.CondLabel(b.Cond) + " ▼", "btn", 16, () =>
+            {
+                b.Cond = (Cond)(((int)b.Cond + 1) % Block.CondCount);
+                RebuildProgram();
+            }).Size(116, UiKit.SmallH - 4);
         }
 
         static TextMeshProUGUI Bold(Transform parent, string text)
@@ -403,6 +550,7 @@ namespace BlockGame
             UiKit.ShrinkTitle(header, "Title", "ブロックでプログラミング");
             ctl.progressText = UiKit.Label(header, "ProgressText", "クリア 0 / 10", 18, null, TextAnchor.MiddleRight).Size(UiKit.NavW);
             ctl.notesButton = UiKit.Button(header, "NotesButton", "考え方ノート").Size(UiKit.NavW, UiKit.BtnH);
+            ctl.settingsButton = SettingsPanel.AddHeaderButton(header);
 
             // 左: パレットとステージ一覧
             var left = UiKit.LeftColumn(canvas);

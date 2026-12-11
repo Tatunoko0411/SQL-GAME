@@ -14,5 +14,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Scratch.unity
     guid: 0f4b7d5e2a6c4b8d9e0f1a2b3c4d5e6f
+  - enabled: 1
+    path: Assets/Scenes/Credits.unity
+    guid: 13bf1aefa45f0ff46b376262d7768b97
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

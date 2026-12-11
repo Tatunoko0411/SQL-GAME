@@ -156,6 +156,7 @@ namespace Common
             var t = Label(img.transform, "Text", label, size, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             ((RectTransform)t.transform).Fill(4);
             if (onClick != null) b.onClick.AddListener(onClick);
+            Se.Attach(b);
             return b;
         }
 

@@ -8,9 +8,9 @@ namespace Common
     /// <summary>メニュー画面。レイアウトはヒエラルキーの Canvas 上にある。</summary>
     public class MenuController : MonoBehaviour
     {
-        public const string MenuScene = "Menu", SqlScene = "Main", BlockScene = "Scratch";
+        public const string MenuScene = "Menu", SqlScene = "Main", BlockScene = "Scratch", CreditScene = "Credits";
 
-        public Button blockStart, sqlStart, quitButton;
+        public Button blockStart, sqlStart, quitButton, creditButton, settingsButton;
         public TextMeshProUGUI blockProgress, sqlProgress;
 
         void Start()
@@ -23,8 +23,13 @@ namespace Common
             }
             sqlProgress.text = $"クリア {sql} / {SqlGame.StageData.Stages.Count}";
             blockProgress.text = $"クリア {block} / {BlockGame.BlockLevels.Levels.Count}";
+            blockStart.MarkDecide(); sqlStart.MarkDecide();
+            if (creditButton != null) creditButton.MarkDecide();
             blockStart.onClick.AddListener(() => SceneManager.LoadScene(BlockScene));
             sqlStart.onClick.AddListener(() => SceneManager.LoadScene(SqlScene));
+            if (creditButton != null) creditButton.onClick.AddListener(() => SceneManager.LoadScene(CreditScene));
+            if (settingsButton == null) settingsButton = SettingsPanel.AddMenuButton(quitButton.transform.parent);
+            settingsButton.onClick.AddListener(SettingsPanel.Open);
             if (Application.platform == RuntimePlatform.IPhonePlayer || Application.platform == RuntimePlatform.WebGLPlayer) quitButton.gameObject.SetActive(false);
             quitButton.onClick.AddListener(() =>
             {
@@ -62,7 +67,17 @@ namespace Common
 
             ctl.quitButton = UiKit.Button(canvas, "QuitButton", "終了"); // iOS では実行時に非表示
             ((RectTransform)ctl.quitButton.transform).Anchor(1, 0, 1, 0, -(UiKit.Margin + UiKit.NavW), UiKit.Margin, UiKit.Margin, -(UiKit.Margin + UiKit.BtnH));
+            AddCreditButton(ctl, canvas);
+            ctl.settingsButton = SettingsPanel.AddMenuButton(canvas);
             return ctl;
+        }
+
+        /// <summary>左下にクレジットボタンを置く（既存のメニューシーンへの追加にも使う）。</summary>
+        public static Button AddCreditButton(MenuController ctl, Transform safeArea)
+        {
+            ctl.creditButton = UiKit.Button(safeArea, "CreditButton", "クレジット");
+            ((RectTransform)ctl.creditButton.transform).Anchor(0, 0, 0, 0, UiKit.Margin, UiKit.Margin, -(UiKit.Margin + UiKit.NavW), -(UiKit.Margin + UiKit.BtnH));
+            return ctl.creditButton;
         }
 
         static void Card(Transform parent, string name, string icon, string title, string tag, string desc, out TextMeshProUGUI progress, out Button start)

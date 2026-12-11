@@ -20,7 +20,7 @@ namespace SqlGame
         [Header("ヘッダー")]
         public Button backButton;
         public TextMeshProUGUI progressText;
-        public Button tabStage, tabBook, tabFree;
+        public Button tabStage, tabBook, tabFree, settingsButton;
 
         [Header("左パネル")]
         public TextMeshProUGUI listTitle;
@@ -70,10 +70,13 @@ namespace SqlGame
             bookDb = StageData.CreateDatabase();
 
             backButton.onClick.AddListener(() => SceneManager.LoadScene(MenuController.MenuScene));
+            if (settingsButton == null) settingsButton = SettingsPanel.AddHeaderButton(backButton.transform.parent);
+            settingsButton.onClick.AddListener(SettingsPanel.Open);
             tabStage.onClick.AddListener(() => SetMode(Mode.Stage));
             tabBook.onClick.AddListener(() => OpenBook(chapterIndex));
             tabFree.onClick.AddListener(() => SetMode(Mode.Free));
             dbResetButton.onClick.AddListener(() => { freeDb = StageData.CreateDatabase(); FreeMsg("データベースを初期状態に戻しました", Color.white); RebuildDb(); });
+            runButton.MarkDecide(); freeRunButton.MarkDecide();
             runButton.onClick.AddListener(RunStage);
             hintButton.onClick.AddListener(() => hintText.gameObject.SetActive(!hintText.gameObject.activeSelf));
             bookButton.onClick.AddListener(() => OpenBook(Textbook.ChapterForStage(stageIndex)));
@@ -129,7 +132,7 @@ namespace SqlGame
                 {
                     int idx = i;
                     var b = UiKit.Button(listContent, "Stage" + (i + 1), StageData.Stages[i].Title + (cleared.Contains(i) ? "  クリア済み" : ""),
-                                         i == stageIndex ? "btn_on" : "btn", 17, () => LoadStage(idx)).Size(h: UiKit.BtnH);
+                                         i == stageIndex ? "btn_on" : "btn", 17, () => LoadStage(idx)).MarkDecide().Size(h: UiKit.BtnH);
                     var t = b.GetComponentInChildren<TextMeshProUGUI>(); t.alignment = TextAlignmentOptions.Left;
                     if (cleared.Contains(i)) t.color = new Color(1f, 0.95f, 0.3f);
                 }
@@ -260,6 +263,7 @@ namespace SqlGame
                     cleared.Add(stageIndex);
                     PlayerPrefs.SetInt("sqlgame_clear_" + stageIndex, 1);
                     PlayerPrefs.Save();
+                    Se.Correct();
                     Msg(stageIndex == StageData.Stages.Count - 1 ? "正解です。全ステージをクリアしました。" : "正解です。次のステージへ進みましょう。", UiKit.Good);
                     RebuildList();
                 }
@@ -381,6 +385,7 @@ namespace SqlGame
             ctl.tabStage = UiKit.Button(header, "TabStage", "ステージ", "btn_on").Size(UiKit.NavW, UiKit.BtnH);
             ctl.tabBook = UiKit.Button(header, "TabBook", "教科書").Size(UiKit.NavW, UiKit.BtnH);
             ctl.tabFree = UiKit.Button(header, "TabFree", "フリーSQL").Size(UiKit.NavW, UiKit.BtnH);
+            ctl.settingsButton = SettingsPanel.AddHeaderButton(header);
 
             // 左
             var left = UiKit.LeftColumn(canvas);

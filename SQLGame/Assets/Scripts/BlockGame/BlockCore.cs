@@ -5,14 +5,39 @@ namespace BlockGame
 {
     public enum BlockType { Move, TurnLeft, TurnRight, Repeat, UntilGoal, IfWall }
 
+    /// <summary>「もし◯◯なら」「◯◯までくりかえす」で選べる条件。</summary>
+    public enum Cond { WallAhead, WallRight, WallLeft, PathAhead, PathRight, PathLeft, AtGoal }
+
     public class Block
     {
         public BlockType Type;
         public int Count = 3;
+        public Cond Cond;
         public List<Block> Body = new List<Block>();
         public List<Block> Else = new List<Block>();
 
-        public Block(BlockType t) { Type = t; }
+        public Block(BlockType t)
+        {
+            Type = t;
+            Cond = t == BlockType.UntilGoal ? Cond.AtGoal : Cond.WallAhead;
+        }
+
+        public static readonly int CondCount = System.Enum.GetValues(typeof(Cond)).Length;
+
+        public static string CondLabel(Cond c)
+        {
+            switch (c)
+            {
+                case Cond.WallAhead: return "前が壁";
+                case Cond.WallRight: return "右が壁";
+                case Cond.WallLeft: return "左が壁";
+                case Cond.PathAhead: return "前が道";
+                case Cond.PathRight: return "右が道";
+                case Cond.PathLeft: return "左が道";
+                case Cond.AtGoal: return "ゴール";
+            }
+            return c.ToString();
+        }
 
         public bool IsContainer => Type == BlockType.Repeat || Type == BlockType.UntilGoal || Type == BlockType.IfWall;
 
@@ -72,7 +97,24 @@ namespace BlockGame
         }
 
         public bool IsWall(int x, int y) => x < 0 || y < 0 || x >= W || y >= H || wall[x, y];
-        public bool WallAhead => IsWall(X + DX[Dir], Y + DY[Dir]);
+        public bool WallAhead => WallAt(0);
+        /// <summary>rel: 0=前 1=右 3=左 から見た隣のマスが壁か。</summary>
+        public bool WallAt(int rel) { int d = (Dir + rel) % 4; return IsWall(X + DX[d], Y + DY[d]); }
+
+        public bool Check(Cond c)
+        {
+            switch (c)
+            {
+                case Cond.WallAhead: return WallAt(0);
+                case Cond.WallRight: return WallAt(1);
+                case Cond.WallLeft: return WallAt(3);
+                case Cond.PathAhead: return !WallAt(0);
+                case Cond.PathRight: return !WallAt(1);
+                case Cond.PathLeft: return !WallAt(3);
+                case Cond.AtGoal: return AtGoal;
+            }
+            return false;
+        }
         public bool AtGoal => X == GX && Y == GY;
 
         public void Move()
@@ -112,7 +154,7 @@ namespace BlockGame
                             foreach (var x in Exec(b.Body)) yield return x;
                         break;
                     case BlockType.UntilGoal:
-                        while (!Finished)
+                        while (!Finished && !w.Check(b.Cond))
                         {
                             if (++loops > MaxLoops) { Error = "くりかえしが終わりません（無限ループ）"; yield break; }
                             int before = w.Steps;
@@ -121,7 +163,7 @@ namespace BlockGame
                         }
                         break;
                     case BlockType.IfWall:
-                        foreach (var x in Exec(w.WallAhead ? b.Body : b.Else)) yield return x;
+                        foreach (var x in Exec(w.Check(b.Cond) ? b.Body : b.Else)) yield return x;
                         break;
                 }
                 if (w.Steps > MaxActions) { Error = "動きが多すぎます（無限ループかも？）"; yield break; }
@@ -200,6 +242,140 @@ namespace BlockGame
         };
     }
 
+    /// <summary>「じゆうにつくる」モードのマップとプログラムを保存・読み込みする。</summary>
+    public static class FreeStage
+    {
+        const string MapKey = "block_free_map", DirKey = "block_free_dir", ProgKey = "block_free_prog";
+        public const int MinSize = 3, MaxSize = 10;
+        public static readonly BlockType[] AllBlocks =
+            { BlockType.Move, BlockType.TurnLeft, BlockType.TurnRight, BlockType.Repeat, BlockType.UntilGoal, BlockType.IfWall };
+
+        static readonly string[] DefaultMap = { "S......", ".......", ".......", ".......", ".......", ".......", "......G" };
+
+        public static Level NewLevel(string[] map, int dir) => new Level
+        {
+            Title = "じゆうにつくる",
+            Goal = "マップを押して壁やゴールを置き、自由にプログラムを作ろう。",
+            Concept = "全部のブロックが使えて、数の制限もありません。自分でステージを作って、友だちに問題を出してみよう！",
+            Map = map, StartDir = dir, Allowed = AllBlocks, MaxBlocks = 0, Best = 0, Hint = "",
+        };
+
+        public static Level Load()
+        {
+            var raw = UnityEngine.PlayerPrefs.GetString(MapKey, "");
+            var map = raw.Split('/');
+            if (!Valid(map)) map = (string[])DefaultMap.Clone();
+            return NewLevel(map, UnityEngine.PlayerPrefs.GetInt(DirKey, 1) & 3);
+        }
+
+        public static void Save(Level l)
+        {
+            UnityEngine.PlayerPrefs.SetString(MapKey, string.Join("/", l.Map));
+            UnityEngine.PlayerPrefs.SetInt(DirKey, l.StartDir);
+            UnityEngine.PlayerPrefs.Save();
+        }
+
+        public static string[] Blank(int w, int h)
+        {
+            var rows = new string[h];
+            for (int y = 0; y < h; y++) rows[y] = new string('.', w);
+            rows[0] = "S" + rows[0].Substring(1);
+            rows[h - 1] = rows[h - 1].Substring(0, w - 1) + "G";
+            return rows;
+        }
+
+        static bool Valid(string[] map)
+        {
+            if (map.Length < MinSize || map.Length > MaxSize) return false;
+            int w = map[0].Length;
+            if (w < MinSize || w > MaxSize || map.Any(r => r.Length != w)) return false;
+            string all = string.Concat(map);
+            return all.Count(c => c == 'S') == 1 && all.Count(c => c == 'G') == 1 && all.All(c => "#.SG".IndexOf(c) >= 0);
+        }
+
+        // ---- プログラムの保存（M=進む L=左 R=右 P3(...)=くりかえす U(...)=ゴールまで I(...|...)=もし） ----
+        public static void SaveProgram(List<Block> program)
+        {
+            UnityEngine.PlayerPrefs.SetString(ProgKey, Encode(program));
+            UnityEngine.PlayerPrefs.Save();
+        }
+
+        public static List<Block> LoadProgram()
+        {
+            try { int i = 0; return Decode(UnityEngine.PlayerPrefs.GetString(ProgKey, ""), ref i); }
+            catch { return new List<Block>(); }
+        }
+
+        static string Encode(List<Block> list)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var b in list)
+                switch (b.Type)
+                {
+                    case BlockType.Move: sb.Append('M'); break;
+                    case BlockType.TurnLeft: sb.Append('L'); break;
+                    case BlockType.TurnRight: sb.Append('R'); break;
+                    case BlockType.Repeat: sb.Append('P').Append(b.Count).Append('(').Append(Encode(b.Body)).Append(')'); break;
+                    case BlockType.UntilGoal: sb.Append('U').Append((int)b.Cond).Append('(').Append(Encode(b.Body)).Append(')'); break;
+                    case BlockType.IfWall: sb.Append('I').Append((int)b.Cond).Append('(').Append(Encode(b.Body)).Append('|').Append(Encode(b.Else)).Append(')'); break;
+                }
+            return sb.ToString();
+        }
+
+        static List<Block> Decode(string s, ref int i)
+        {
+            var list = new List<Block>();
+            while (i < s.Length && s[i] != ')' && s[i] != '|')
+            {
+                char c = s[i++];
+                switch (c)
+                {
+                    case 'M': list.Add(new Block(BlockType.Move)); break;
+                    case 'L': list.Add(new Block(BlockType.TurnLeft)); break;
+                    case 'R': list.Add(new Block(BlockType.TurnRight)); break;
+                    case 'P':
+                    {
+                        int n = 0;
+                        while (char.IsDigit(s[i])) n = n * 10 + (s[i++] - '0');
+                        i++; // (
+                        var b = new Block(BlockType.Repeat) { Count = System.Math.Max(1, System.Math.Min(20, n)) };
+                        b.Body = Decode(s, ref i); i++; // )
+                        list.Add(b); break;
+                    }
+                    case 'U':
+                    {
+                        var b = new Block(BlockType.UntilGoal);
+                        ReadCond(s, ref i, b);
+                        i++;
+                        b.Body = Decode(s, ref i); i++;
+                        list.Add(b); break;
+                    }
+                    case 'I':
+                    {
+                        var b = new Block(BlockType.IfWall);
+                        ReadCond(s, ref i, b);
+                        i++;
+                        b.Body = Decode(s, ref i); i++; // |
+                        b.Else = Decode(s, ref i); i++; // )
+                        list.Add(b); break;
+                    }
+                    default: throw new System.FormatException();
+                }
+            }
+            return list;
+        }
+
+        /// <summary>条件番号を読む（古い保存データには無いので、無ければ初期値のまま）。</summary>
+        static void ReadCond(string s, ref int i, Block b)
+        {
+            if (i < s.Length && char.IsDigit(s[i]))
+            {
+                int c = s[i++] - '0';
+                if (c < Block.CondCount) b.Cond = (Cond)c;
+            }
+        }
+    }
+
     public class Note { public string Title, Body; }
 
     public static class Notes
@@ -213,7 +389,7 @@ namespace BlockGame
             new Note { Title = "反復（はんぷく）・ループ", Body =
 "同じことを何度もくりかえすことを「反復」または「ループ」といいます。\n\n・回数が決まっている：くりかえす N 回\n・終わる条件が決まっている：ゴールまでくりかえす\n\nループを使うと、プログラムが短く、読みやすく、直しやすくなります。\n「同じパターンが出てきたらループにできないか？」と考えるクセをつけよう。\n\n注意: 終わらないループ（無限ループ）に気をつけよう。" },
             new Note { Title = "条件分岐（じょうけんぶんき）", Body =
-"状況によってやることを変えることを「条件分岐」といいます。\n\n  もし 雨 なら 傘を持つ\n  でなければ 帽子をかぶる\n\nロボットなら「もし 前が壁 なら 曲がる、でなければ 進む」。\n条件分岐とループを組み合わせると、道の形が変わっても動けるプログラムが作れます。" },
+"状況によってやることを変えることを「条件分岐」といいます。\n\n  もし 雨 なら 傘を持つ\n  でなければ 帽子をかぶる\n\nロボットなら「もし 前が壁 なら 曲がる、でなければ 進む」。\nブロックの「前が壁」の部分を押すと、右が壁・左が道・ゴール などに条件を切り替えられます。\n条件分岐とループを組み合わせると、道の形が変わっても動けるプログラムが作れます。" },
             new Note { Title = "デバッグ", Body =
 "プログラムの間違い（バグ）を見つけて直すことを「デバッグ」といいます。\nプロのプログラマーも、時間の多くをデバッグに使っています。失敗は普通のことです！\n\nデバッグのコツ:\n 1. 「1 ステップ」ボタンで 1 つずつ動かして観察する\n 2. どのブロックで思っていた動きと違ったかを見つける\n 3. なぜそうなったかを考えて、1 か所ずつ直す" },
             new Note { Title = "SQL とのつながり", Body =
