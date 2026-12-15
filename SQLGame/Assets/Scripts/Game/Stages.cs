@@ -67,37 +67,37 @@ namespace SqlGame
             new Stage {
                 Title = "3. WHERE で絞り込み",
                 Description = "東京に住んでいる顧客だけを表示しよう。",
-                Template = "SELECT * FROM customers [[WHERE]] city = '[[東京]]';",
+                Template = "SELECT * FROM customers\n[[WHERE]] city = '[[東京]]';",
                 Hint = "条件を書くキーワードは W から始まります。" },
             new Stage {
                 Title = "4. 比較演算子",
                 Description = "30 歳以上の顧客の名前を表示しよう。",
-                Template = "SELECT name FROM customers WHERE age [[>=]] 30;",
+                Template = "SELECT name FROM customers\nWHERE age [[>=]] 30;",
                 Hint = "「以上」は 2 文字の記号です。" },
             new Stage {
                 Title = "5. AND で条件を重ねる",
                 Description = "カテゴリが「食品」で、価格が 300 円未満の商品を表示しよう。",
-                Template = "SELECT * FROM products WHERE category = '食品' [[AND]] price [[<]] 300;",
+                Template = "SELECT * FROM products\nWHERE category = '食品'\n[[AND]] price [[<]] 300;",
                 Hint = "「かつ」= AND、「未満」は = を含みません。" },
             new Stage {
                 Title = "6. OR と IN",
                 Description = "大阪 または 福岡 に住む顧客を表示しよう。\n（IN を使っても OR を使っても正解になります）",
-                Template = "SELECT name, city FROM customers WHERE city [[IN]] ('大阪', '福岡');",
+                Template = "SELECT name, city FROM customers\nWHERE city [[IN]] ('大阪', '福岡');",
                 Hint = "「どれかに含まれる」は IN (...) です。" },
             new Stage {
                 Title = "7. 並べ替え ORDER BY",
                 Description = "商品を価格の「高い順」に並べて、名前と価格を表示しよう。",
-                Template = "SELECT name, price FROM products [[ORDER BY]] price [[DESC]];",
+                Template = "SELECT name, price FROM products\n[[ORDER BY]] price [[DESC]];",
                 Hint = "降順 = DESC、昇順 = ASC。" },
             new Stage {
                 Title = "8. 件数を絞る LIMIT",
                 Description = "価格の高い商品トップ 3 を表示しよう。",
-                Template = "SELECT name, price FROM products ORDER BY price DESC [[LIMIT]] [[3]];",
+                Template = "SELECT name, price FROM products\nORDER BY price DESC\n[[LIMIT]] [[3]];",
                 Hint = "先頭から N 件だけ取るキーワードは L から。" },
             new Stage {
                 Title = "9. あいまい検索 LIKE",
                 Description = "名前が「子」で終わる顧客を表示しよう。",
-                Template = "SELECT name FROM customers WHERE name [[LIKE]] '[[%]]子';",
+                Template = "SELECT name FROM customers\nWHERE name [[LIKE]] '[[%]]子';",
                 Hint = "% は「0 文字以上の何か」、_ は「ちょうど 1 文字」。" },
             new Stage {
                 Title = "10. DISTINCT で重複を消す",
@@ -117,12 +117,12 @@ namespace SqlGame
             new Stage {
                 Title = "13. グループ化 GROUP BY",
                 Description = "都市ごとに顧客の人数を数えよう。",
-                Template = "SELECT city, COUNT(*) FROM customers [[GROUP BY]] [[city]];",
+                Template = "SELECT city, COUNT(*) FROM customers\n[[GROUP BY]] [[city]];",
                 Hint = "「〜ごとに」は GROUP BY 列名。" },
             new Stage {
                 Title = "14. グループの絞り込み HAVING",
                 Description = "カテゴリごとの平均価格を求め、平均が 1000 円を超えるカテゴリだけ表示しよう。",
-                Template = "SELECT category, AVG(price) FROM products GROUP BY category [[HAVING]] AVG(price) > 1000;",
+                Template = "SELECT category, AVG(price)\nFROM products\nGROUP BY category\n[[HAVING]] AVG(price) > 1000;",
                 Hint = "集計結果に対する条件は WHERE ではなく H から始まるキーワード。" },
             new Stage {
                 Title = "15. テーブルの結合 JOIN",
@@ -148,7 +148,7 @@ namespace SqlGame
             new Stage {
                 Title = "19. データを更新 UPDATE",
                 Description = "電卓 (id=6) の価格を 1200 円に変更しよう。",
-                Template = "[[UPDATE]] products [[SET]] price = 1200 WHERE [[id]] = 6;",
+                Template = "[[UPDATE]] products\n[[SET]] price = 1200\nWHERE [[id]] = 6;",
                 Hint = "UPDATE テーブル SET 列 = 値 WHERE 条件。WHERE を忘れると全行が変わるので注意！",
                 CheckQuery = "SELECT * FROM products" },
             new Stage {
