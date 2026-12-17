@@ -391,7 +391,7 @@ namespace SqlGame
             var left = UiKit.LeftColumn(canvas);
             ctl.listTitle = UiKit.Section(left, "ListTitle", "ステージの いちらん");
             var list = UiKit.Scroll(left, "ListScroll", "panel", false);
-            list.parent.parent.Size(h: 4 * (UiKit.BtnH + UiKit.Gap) + 28);
+            list.parent.parent.Size(h: 4 * (UiKit.BtnH + UiKit.Gap) + 28, flexH: 1).GetComponent<LayoutElement>().minHeight = 2 * (UiKit.BtnH + UiKit.Gap) + 28;
             ctl.listScroll = list.parent.parent.gameObject;
             ctl.listContent = list;
             var dbHead = UiKit.Node("DbHeader", left); dbHead.HLayout(UiKit.Gap); dbHead.Size(h: UiKit.SmallH);
@@ -401,7 +401,7 @@ namespace SqlGame
             ctl.tableTabs = UiKit.Node("TableTabs", left); ctl.tableTabs.HLayout(UiKit.Gap); ctl.tableTabs.Size(h: UiKit.SmallH + 4);
             ctl.columnsText = UiKit.Label(left, "ColumnsText", "列:", 16).Size(h: UiKit.LabelH);
             ctl.dbContent = UiKit.Scroll(left, "DbScroll");
-            ctl.dbContent.parent.parent.Size(flexH: 1);
+            ctl.dbContent.parent.parent.Size(flexH: 1).GetComponent<LayoutElement>().minHeight = 90;
 
             // 右
             var right = UiKit.Node("RightPanel", canvas).Anchor(0, 0, 1, 1, UiKit.Margin + UiKit.SideW + UiKit.Gap * 2, UiKit.Margin, UiKit.Margin, UiKit.ContentTop);

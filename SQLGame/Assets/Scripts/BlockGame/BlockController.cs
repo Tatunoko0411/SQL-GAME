@@ -643,13 +643,14 @@ namespace BlockGame
             // 左: パレットとステージ一覧
             var left = UiKit.LeftColumn(canvas);
             UiKit.Section(left, "PaletteTitle", "ブロック");
-            var pal = UiKit.Img(left, "Palette", "panel"); pal.VLayout(g, UiKit.Pad);
-            ctl.paletteContent = UiKit.Node("PaletteContent", pal.transform);
-            ctl.paletteContent.VLayout(g);
-            UiKit.Label(pal.transform, "PaletteHelp", "おした ブロックは、えらんでいる「ここに ついか」の ところに はいるよ。", 15);
+            // 画面が低いスマホでも はみ出さないよう、ブロック一覧はスクロールにする
+            ctl.paletteContent = UiKit.Scroll(left, "Palette", "panel", false);
+            ctl.paletteContent.parent.parent.Size(flexH: 3);
+            UiKit.Label(left, "PaletteHelp", "おした ブロックは、えらんでいる「ここに ついか」の ところに はいるよ。", 15);
             UiKit.Section(left, "LevelTitle", "ステージ");
             ctl.levelContent = UiKit.Scroll(left, "LevelScroll", "panel", false);
-            ctl.levelContent.parent.parent.Size(flexH: 1);
+            var lv = ctl.levelContent.parent.parent.Size(flexH: 1);
+            lv.GetComponent<LayoutElement>().minHeight = 90;
 
             // 中央: プログラム
             var center = UiKit.Node("ProgramPanel", canvas).Anchor(0, 0, split, 1, colX, m, g, top);
