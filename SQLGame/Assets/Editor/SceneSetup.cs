@@ -22,6 +22,17 @@ namespace SqlGame.EditorTools
             EditorSceneManager.OpenScene(Menu);
         }
 
+        /// <summary>ゲーム画面（SQL・ブロック）だけ作り直す。メニューやクレジットの手編集は上書きしない。</summary>
+        [MenuItem("SQLGame/レイアウトを作成（ゲーム画面のみ）")]
+        public static void BuildGameScenesNoPrompt()
+        {
+            AssetDatabase.Refresh();
+            Create(Sql, () => SqlController.BuildLayout());
+            Create(Block, () => BlockGame.BlockController.BuildLayout());
+            AssetDatabase.SaveAssets();
+            Debug.Log("[SceneSetup] game scenes built");
+        }
+
         /// <summary>バッチモード用（-executeMethod SqlGame.EditorTools.SceneSetup.BuildAllNoPrompt）。</summary>
         public static void BuildAllNoPrompt()
         {

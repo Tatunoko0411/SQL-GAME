@@ -35,6 +35,8 @@ namespace BlockGame
         public TextMeshProUGUI levelTitle, levelGoal, messageText, conceptText, hintText;
         public RectTransform gridArea;
         public Button startButton, stepButton, resetButton, nextLevelButton, hintButton;
+        public Button zoomButton;
+        bool stageZoomed;
         public Slider speedSlider;
         [Header("考え方ノート")]
         public GameObject notesPanel;
@@ -58,6 +60,7 @@ namespace BlockGame
         readonly Dictionary<(int x, int y), Image> sansaiImgs = new Dictionary<(int, int), Image>();
         readonly Dictionary<(int x, int y), (Image img, TextMeshProUGUI count)> cowImgs = new Dictionary<(int, int), (Image, TextMeshProUGUI)>();
         float cellSize;
+        const float StageSplit = 0.62f;
 
         // じゆうにつくるモード（ステージ一覧の最後）
         enum Tool { Floor, Wall, Start, Goal, Sansai, Cow }
@@ -85,6 +88,7 @@ namespace BlockGame
             startButton.onClick.AddListener(() => StartRun(true));
             stepButton.onClick.AddListener(() => { if (exec == null) StartRun(false); else Advance(); });
             resetButton.onClick.AddListener(() => { ResetWorld(); Msg("", Color.white); });
+            if (zoomButton != null) zoomButton.onClick.AddListener(ToggleStageZoom);
             nextLevelButton.onClick.AddListener(() => LoadLevel(levelIndex + 1));
             hintButton.onClick.AddListener(() => hintText.gameObject.SetActive(!hintText.gameObject.activeSelf));
             freeLevel = FreeStage.Load();
@@ -180,12 +184,32 @@ namespace BlockGame
 
         Vector2 lastGridSize;
 
+        /// <summary>ステージを大きく見る／元にもどす。大きくするときはプログラム欄の上までステージ欄を広げる。</summary>
+        void ToggleStageZoom()
+        {
+            stageZoomed = !stageZoomed;
+            var rt = (RectTransform)stagePanel.transform;
+            if (stageZoomed)
+            {
+                rt.anchorMin = new Vector2(0, rt.anchorMin.y);
+                rt.offsetMin = new Vector2(UiKit.Margin + UiKit.SideW + UiKit.Gap * 2, rt.offsetMin.y);
+            }
+            else
+            {
+                rt.anchorMin = new Vector2(StageSplit, rt.anchorMin.y);
+                rt.offsetMin = new Vector2(UiKit.Gap, rt.offsetMin.y);
+            }
+            var label = zoomButton.GetComponentInChildren<TMPro.TextMeshProUGUI>();
+            if (label != null) label.text = stageZoomed ? "もどす" : "おおきく";
+        }
+
         void ComputeCellSize(World w)
         {
             var r = gridArea.rect.size;
             if (r.x <= 1 || r.y <= 1) r = new Vector2(360, 360); // レイアウト計算前
             lastGridSize = gridArea.rect.size;
-            cellSize = Mathf.Floor(Mathf.Min(r.x, r.y, 360) / Mathf.Max(w.W, w.H));
+            // 横と縦を別々に見て、空いている広さに合わせてできるだけ大きくする
+            cellSize = Mathf.Floor(Mathf.Min(r.x / w.W, r.y / w.H, 160));
         }
 
         /// <summary>画面サイズが変わってステージ領域の大きさが変わったら並べ直す。</summary>
@@ -630,7 +654,7 @@ namespace BlockGame
             var canvas = UiKit.CreateCanvas();
             var ctl = new GameObject("BlockController").AddComponent<BlockController>();
 
-            const float split = 0.62f;     // プログラムとステージの境目
+            const float split = StageSplit;     // プログラムとステージの境目
             float colX = UiKit.Margin + UiKit.SideW + UiKit.Gap * 2, top = UiKit.ContentTop, m = UiKit.Margin, g = UiKit.Gap;
 
             var header = UiKit.Header(canvas);
@@ -682,6 +706,7 @@ namespace BlockGame
             ctl.startButton = UiKit.Button(bt, "StartButton", "スタート", "btn_run").Size(-1, UiKit.BtnH, 1);
             ctl.stepButton = UiKit.Button(bt, "StepButton", "1ステップ").Size(-1, UiKit.BtnH, 1);
             ctl.resetButton = UiKit.Button(bt, "ResetButton", "リセット").Size(-1, UiKit.BtnH, 1);
+            ctl.zoomButton = UiKit.Button(bt, "ZoomButton", "おおきく").Size(-1, UiKit.BtnH, 1);
             var spd = UiKit.Node("Speed", sp.transform); spd.HLayout(g); spd.Size(h: UiKit.LabelH);
             UiKit.Label(spd, "Label", "はやさ", 16).Size(48);
             ctl.speedSlider = UiKit.Slider(spd, "SpeedSlider", 0.1f, 1f, 0.65f).Size(-1, 24, 1);

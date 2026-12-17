@@ -15,8 +15,10 @@ namespace Common
     {
         [Tooltip("デザインの基準サイズ")]
         public Vector2 designSize = new Vector2(1460, 820);
-        [Tooltip("スマホでこの幅まで詰めてよい（小さいほど UI が大きくなる）")]
-        public float phoneMinWidth = 1340;
+        // 横長スマホ（19.5:9 など）で UI を大きくしすぎない。シーンに保存された古い値に左右されないよう定数にしている。
+        // 19.5:9 だと高さ約 720 になる。これより低くすると縦に収まらない画面が出る。
+        const float PhoneMinWidth = 1560;
+        const float PhoneMinHeight = 720;
         [Tooltip("ノッチ等を避ける領域。中身はすべてこの下に置く")]
         public RectTransform safeArea;
 
@@ -56,11 +58,26 @@ namespace Common
         /// <summary>エディタの Game ビューで横長（2:1 以上）にしたらスマホとして試せるようにする。</summary>
         static bool SimulatingPhone => (float)Screen.width / Screen.height >= 2f;
 
+        /// <summary>
+        /// 背景は 16:9 の画像。縦横比を保って埋めると横長画面で上下の枠が切れるので、
+        /// 画面いっぱいに引き伸ばして四辺の枠が必ず見えるようにする（シーンの作り直しは不要）。
+        /// </summary>
+        void FitBackground()
+        {
+            var bg = transform.Find("Background") as RectTransform;
+            if (bg == null) return;
+            var fitter = bg.GetComponent<AspectRatioFitter>();
+            if (fitter != null) { fitter.enabled = false; }
+            bg.anchorMin = Vector2.zero; bg.anchorMax = Vector2.one;
+            bg.offsetMin = bg.offsetMax = Vector2.zero;
+        }
+
         void Apply()
         {
             lastSize = new Vector2Int(Screen.width, Screen.height);
             lastSafe = Screen.safeArea;
             if (scaler == null) return;
+            FitBackground();
 
             float aspect = (float)Screen.width / Mathf.Max(1, Screen.height);
             float designAspect = designSize.x / designSize.y;
@@ -69,7 +86,7 @@ namespace Common
             {
                 // 横長: 高さ基準。スマホは横幅に余裕があるぶん UI を大きくする
                 float h = designSize.y;
-                if (IsPhone || (Application.isEditor && SimulatingPhone)) h = Mathf.Clamp(phoneMinWidth / aspect, 600, designSize.y);
+                if (IsPhone || (Application.isEditor && SimulatingPhone)) h = Mathf.Clamp(PhoneMinWidth / aspect, PhoneMinHeight, designSize.y);
                 scaler.referenceResolution = new Vector2(designSize.x, h);
                 scaler.matchWidthOrHeight = 1;
             }
@@ -84,8 +101,12 @@ namespace Common
             {
                 var sa = Screen.safeArea;
                 if (Screen.width <= 0 || Screen.height <= 0) return;
-                safeArea.anchorMin = new Vector2(sa.xMin / Screen.width, sa.yMin / Screen.height);
-                safeArea.anchorMax = new Vector2(sa.xMax / Screen.width, sa.yMax / Screen.height);
+                // 背景の木枠（画面に対する割合）に中身がかからないよう、ノッチの避け領域に足して内側へ寄せる
+                const float frameX = 0.012f, frameTop = 0.02f, frameBottom = 0.055f;
+                float x0 = Mathf.Max(sa.xMin / Screen.width, frameX), x1 = Mathf.Min(sa.xMax / Screen.width, 1f - frameX);
+                float y0 = Mathf.Max(sa.yMin / Screen.height, frameBottom), y1 = Mathf.Min(sa.yMax / Screen.height, 1f - frameTop);
+                safeArea.anchorMin = new Vector2(x0, y0);
+                safeArea.anchorMax = new Vector2(x1, y1);
                 safeArea.offsetMin = safeArea.offsetMax = Vector2.zero;
             }
         }
