@@ -301,7 +301,7 @@ namespace Common
             for (int r = 0; r < rows.Count; r++) { var row = rows[r]; Row(parent, "Row" + r, cols.Count, c => fmt(row[c]), "cell", texts); }
             foreach (var (t, c) in texts) widths[c] = Mathf.Max(widths[c], t.preferredWidth + 20, 56);
             foreach (var (t, c) in texts) t.transform.parent.Size(widths[c], 30);
-            if (rows.Count == 0) Label(parent, "Empty", "（0 行）", 16).Size(h: 28);
+            if (rows.Count == 0) Label(parent, "Empty", "（0 ぎょう）", 16).Size(h: 28);
         }
 
         static void Row(Transform parent, string name, int n, System.Func<int, string> text, string sprite, System.Collections.Generic.List<(TextMeshProUGUI, int)> texts)

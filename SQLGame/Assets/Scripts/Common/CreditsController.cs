@@ -136,7 +136,7 @@ Chalk-S-JP
             ctl.backButton = UiKit.Button(canvas, "BackButton", "もどる");
             ((RectTransform)ctl.backButton.transform).Anchor(0, 1, 0, 1, UiKit.Margin, -(UiKit.HeaderTop + UiKit.BtnH), -(UiKit.Margin + UiKit.NavW), UiKit.HeaderTop);
 
-            var hint = UiKit.Label(canvas, "Hint", "画面を押している間は早送り", 16, new Color(1, 1, 1, 0.6f), TextAnchor.MiddleRight);
+            var hint = UiKit.Label(canvas, "Hint", "がめんを おしている あいだは はやおくり", 16, new Color(1, 1, 1, 0.6f), TextAnchor.MiddleRight);
             ((RectTransform)hint.transform).Anchor(1, 0, 1, 0, -(UiKit.Margin + 320), UiKit.Margin, UiKit.Margin, -(UiKit.Margin + 28));
             return ctl;
         }

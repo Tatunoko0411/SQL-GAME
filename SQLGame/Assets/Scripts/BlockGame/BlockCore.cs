@@ -28,15 +28,15 @@ namespace BlockGame
         {
             switch (c)
             {
-                case Cond.WallAhead: return "前が壁";
-                case Cond.WallRight: return "右が壁";
-                case Cond.WallLeft: return "左が壁";
-                case Cond.PathAhead: return "前が道";
-                case Cond.PathRight: return "右が道";
-                case Cond.PathLeft: return "左が道";
+                case Cond.WallAhead: return "まえが かべ";
+                case Cond.WallRight: return "みぎが かべ";
+                case Cond.WallLeft: return "ひだりが かべ";
+                case Cond.PathAhead: return "まえが みち";
+                case Cond.PathRight: return "みぎが みち";
+                case Cond.PathLeft: return "ひだりが みち";
                 case Cond.AtGoal: return "ゴール";
-                case Cond.Sansai: return "足元に山菜";
-                case Cond.CowAhead: return "前が牛";
+                case Cond.Sansai: return "あしもとに さんさい";
+                case Cond.CowAhead: return "まえが うし";
             }
             return c.ToString();
         }
@@ -47,14 +47,14 @@ namespace BlockGame
         {
             switch (t)
             {
-                case BlockType.Move: return "前に進む";
-                case BlockType.TurnLeft: return "左を向く";
-                case BlockType.TurnRight: return "右を向く";
-                case BlockType.Repeat: return "くりかえす (回数)";
-                case BlockType.UntilGoal: return "ゴールまでくりかえす";
-                case BlockType.IfWall: return "もし 前が壁 なら";
-                case BlockType.Pick: return "山菜をとる";
-                case BlockType.Milk: return "乳をしぼる";
+                case BlockType.Move: return "まえに すすむ";
+                case BlockType.TurnLeft: return "ひだりを むく";
+                case BlockType.TurnRight: return "みぎを むく";
+                case BlockType.Repeat: return "くりかえす (なんかい)";
+                case BlockType.UntilGoal: return "ゴールまで くりかえす";
+                case BlockType.IfWall: return "もし まえが かべ なら";
+                case BlockType.Pick: return "さんさいを とる";
+                case BlockType.Milk: return "ちちを しぼる";
             }
             return t.ToString();
         }
@@ -146,7 +146,7 @@ namespace BlockGame
 
         public void Move()
         {
-            if (Cows.ContainsKey(Ahead)) { Crashed = true; Fail = "牛にぶつかりました。牛のいるマスには入れません。"; return; }
+            if (Cows.ContainsKey(Ahead)) { Crashed = true; Fail = "うしに ぶつかったよ。うしの いる ところには はいれないよ。"; return; }
             if (WallAhead) { Crashed = true; return; }
             X += DX[Dir]; Y += DY[Dir];
             Visited.Add((X, Y));
@@ -154,15 +154,15 @@ namespace BlockGame
 
         public void Pick()
         {
-            if (!Sansai.Remove((X, Y))) { Fail = "ここには山菜がありません。山菜のあるマスの上でとろう。"; return; }
+            if (!Sansai.Remove((X, Y))) { Fail = "ここには さんさいが ないよ。さんさいの ある ところで とろうね。"; return; }
             Picked++;
         }
 
         public void Milk()
         {
             var a = Ahead;
-            if (!Cows.TryGetValue(a, out int n)) { Fail = "前に牛がいません。牛のほうを向いてからしぼろう。"; return; }
-            if (n >= MilkPerCow) { Fail = $"この牛はもう乳が出ません（1 頭 {MilkPerCow} 回まで）。しぼりすぎです。"; return; }
+            if (!Cows.TryGetValue(a, out int n)) { Fail = "まえに うしが いないよ。うしの ほうを むいてから しぼろうね。"; return; }
+            if (n >= MilkPerCow) { Fail = $"この うしは もう ちちが でないよ（1 とう {MilkPerCow} かいまで）。しぼりすぎだよ。"; return; }
             Cows[a] = n + 1;
         }
     }
@@ -200,17 +200,17 @@ namespace BlockGame
                     case BlockType.UntilGoal:
                         while (!Finished && !w.Check(b.Cond))
                         {
-                            if (++loops > MaxLoops) { Error = "くりかえしが終わりません（無限ループ）"; yield break; }
+                            if (++loops > MaxLoops) { Error = "くりかえしが おわらないよ（ずっと まわっているよ）"; yield break; }
                             int before = w.Steps;
                             foreach (var x in Exec(b.Body)) yield return x;
-                            if (!Finished && w.Steps == before) { Error = "くりかえしの中でロボットが何も動いていません（無限ループ）"; yield break; }
+                            if (!Finished && w.Steps == before) { Error = "くりかえしの なかで ロボットが うごいていないよ（ずっと まわっているよ）"; yield break; }
                         }
                         break;
                     case BlockType.IfWall:
                         foreach (var x in Exec(w.Check(b.Cond) ? b.Body : b.Else)) yield return x;
                         break;
                 }
-                if (w.Steps > MaxActions) { Error = "動きが多すぎます（無限ループかも？）"; yield break; }
+                if (w.Steps > MaxActions) { Error = "うごきが おおすぎるよ（ずっと まわっているかも？）"; yield break; }
             }
         }
     }
@@ -228,95 +228,95 @@ namespace BlockGame
         public static readonly List<Level> Levels = new List<Level>
         {
             new Level {
-                Title = "1. はじめの一歩", Goal = "ロボットをゴールまで動かそう。",
-                Concept = "順次：プログラムは上から順番に 1 つずつ実行されます。",
+                Title = "1. はじめの いっぽ", Goal = "ロボットを ゴールまで うごかそう。",
+                Concept = "じゅんばん：プログラムは うえから じゅんばんに ひとつずつ うごくよ。",
                 Map = new[] { "S..G" }, StartDir = 1,
                 Allowed = new[] { BlockType.Move }, Best = 3,
-                Hint = "「前に進む」を 3 つ並べよう。" },
+                Hint = "「まえに すすむ」を 3つ ならべよう。" },
             new Level {
-                Title = "2. 向きを変える", Goal = "曲がり角を曲がってゴールへ。",
-                Concept = "順次：命令の「順番」が大切。順番を入れ替えると結果が変わります。",
+                Title = "2. むきを かえる", Goal = "かどを まがって ゴールへ いこう。",
+                Concept = "じゅんばん：めいれいの「じゅんばん」が たいせつだよ。じゅんばんを かえると けっかも かわるよ。",
                 Map = new[] { "..G", "...", "S.." }, StartDir = 1,
                 Allowed = Basic, Best = 5,
-                Hint = "右に 2 マス進んでから、左を向いて 2 マス。" },
+                Hint = "みぎに 2 マス すすんでから、ひだりを むいて 2 マス すすもう。" },
             new Level {
-                Title = "3. 階段をのぼる", Goal = "階段をのぼってゴールへ。",
-                Concept = "順次：長いプログラムも、小さな動きの組み合わせ。同じ動きが何度も出てくることに気づいたかな？",
+                Title = "3. かいだんを のぼる", Goal = "かいだんを のぼって ゴールへ いこう。",
+                Concept = "じゅんばん：ながい プログラムも、ちいさな うごきの あつまりだよ。おなじ うごきが なんども でてくるのに きづいたかな？",
                 Map = new[] { "###G", "##..", "#..#", "S.##" }, StartDir = 1,
                 Allowed = Basic, Best = 11,
-                Hint = "進む、左、進む、右のくりかえし。" },
+                Hint = "すすむ、ひだり、すすむ、みぎ、を くりかえすよ。" },
             new Level {
-                Title = "4. くりかえし", Goal = "長い道を、ブロック 2 個で進もう。",
-                Concept = "反復（ループ）：同じ命令を何度も書く代わりに「くりかえす」を使うと短く書けます。",
+                Title = "4. くりかえし", Goal = "ながい みちを、ブロック 2こで すすもう。",
+                Concept = "くりかえし：おなじ めいれいを なんども かくかわりに「くりかえす」を つかうと みじかく かけるよ。",
                 Map = new[] { "S.......G" }, StartDir = 1,
                 Allowed = new[] { BlockType.Move, BlockType.Repeat }, MaxBlocks = 2, Best = 2,
-                Hint = "「くりかえす」の中に「前に進む」を入れて、回数を 8 にしよう。" },
+                Hint = "「くりかえす」の なかに「まえに すすむ」を いれて、かいすうを 8に しよう。" },
             new Level {
-                Title = "5. 階段をループで", Goal = "ステージ 3 の階段を、ブロック 5 個以内で。",
-                Concept = "反復：くりかえすパターンを見つけるのがプログラミングのコツ。「進む・左・進む・右」が 1 セット。",
+                Title = "5. かいだんを くりかえしで", Goal = "ステージ 3の かいだんを、ブロック 5こ いないで いこう。",
+                Concept = "くりかえし：おなじ かたちを みつけるのが コツだよ。「すすむ・ひだり・すすむ・みぎ」が 1セットだよ。",
                 Map = new[] { "###G", "##..", "#..#", "S.##" }, StartDir = 1,
                 Allowed = Loop, MaxBlocks = 5, Best = 5,
-                Hint = "くりかえす 3 回 { 進む, 左を向く, 進む, 右を向く }" },
+                Hint = "くりかえす 3かい { すすむ, ひだりを むく, すすむ, みぎを むく }" },
             new Level {
-                Title = "6. ループの中のループ", Goal = "四角い道をぐるっと回ろう（4 個以内）。",
-                Concept = "入れ子のループ：ループの中にループを入れられます。「4 マス進んで右」を 4 回。",
+                Title = "6. くりかえしの なかの くりかえし", Goal = "しかくい みちを ぐるっと まわろう（4こ いない）。",
+                Concept = "くりかえしの なかに くりかえしを いれられるよ。「4マス すすんで みぎ」を 4かい やるよ。",
                 Map = new[] { ".....", ".###.", ".###.", ".###.", "SG..." }, StartDir = 0,
                 Allowed = Loop, MaxBlocks = 4, Best = 4,
-                Hint = "くりかえす 4 回 { くりかえす 4 回 { 進む }, 右を向く }" },
+                Hint = "くりかえす 4かい { くりかえす 4かい { すすむ }, みぎを むく }" },
             new Level {
-                Title = "7. もしも壁があったら", Goal = "壁にぶつかったら曲がる、を使ってゴールへ（4 個以内）。",
-                Concept = "条件分岐：「もし〜なら A、でなければ B」で、状況によってやることを変えられます。",
+                Title = "7. もしも かべが あったら", Goal = "かべに ぶつかりそうなら まがる、を つかって ゴールへ（4こ いない）。",
+                Concept = "もしも：「もし〜なら A、ちがうなら B」で、ようすに あわせて やることを かえられるよ。",
                 Map = new[] { "S....", "####.", "G...." }, StartDir = 1,
                 Allowed = All, MaxBlocks = 4, Best = 4,
-                Hint = "ゴールまでくりかえす { もし前が壁なら 右を向く でなければ 進む }" },
+                Hint = "ゴールまで くりかえす { もし まえが かべ なら みぎを むく ちがうなら すすむ }" },
             new Level {
-                Title = "8. うずまき", Goal = "同じプログラムで、うずまきの道も進めるかな？",
-                Concept = "条件分岐 + ループ：条件分岐を使うと、道の形が変わっても同じプログラムで動けます。これが「汎用的な」プログラムです。",
+                Title = "8. うずまき", Goal = "おなじ プログラムで、うずまきの みちも すすめるかな？",
+                Concept = "もしも ＋ くりかえし：「もしも」を つかうと、みちの かたちが かわっても おなじ プログラムで うごけるよ。すごいね！",
                 Map = new[] { "S....", "####.", "..G#.", ".###.", "....." }, StartDir = 1,
                 Allowed = All, MaxBlocks = 4, Best = 4,
-                Hint = "ステージ 7 と同じ考え方で OK。" },
+                Hint = "ステージ 7と おなじ かんがえかたで だいじょうぶ。" },
             new Level {
-                Title = "9. 左まわりのうずまき", Goal = "今度は左まわり。どこを変えればいい？",
-                Concept = "デバッグ：うまくいかないときは「どこで」「なぜ」失敗したかを観察して直します。ステップ実行が便利！",
+                Title = "9. ひだりまわりの うずまき", Goal = "こんどは ひだりまわり。どこを かえれば いいかな？",
+                Concept = "まちがいなおし：うまくいかない ときは「どこで」「なんで」しっぱいしたか よく みて なおそうね。「1 ステップ」が べんりだよ！",
                 Map = new[] { "....S", ".####", ".#G..", ".###.", "....." }, StartDir = 3,
                 Allowed = All, MaxBlocks = 4, Best = 4,
-                Hint = "「右を向く」を「左を向く」に変えるだけ。" },
+                Hint = "「みぎを むく」を「ひだりを むく」に かえるだけだよ。" },
             new Level {
-                Title = "10. 大きな階段", Goal = "大きな階段を 5 個以内でのぼろう。",
-                Concept = "まとめ：順次・反復・条件分岐の 3 つで、どんなプログラムも作れると言われています。",
+                Title = "10. おおきな かいだん", Goal = "おおきな かいだんを 5こ いないで のぼろう。",
+                Concept = "まとめ：じゅんばん・くりかえし・もしも の 3つで、いろんな プログラムが つくれるよ。",
                 Map = new[] { "######G", "#####..", "####..#", "###..##", "##..###", "#..####", "S.#####" }, StartDir = 1,
                 Allowed = All, MaxBlocks = 5, Best = 5,
-                Hint = "回数がわからなくても「ゴールまでくりかえす」が使える。" },
+                Hint = "なんかいか わからなくても「ゴールまで くりかえす」が つかえるよ。" },
             new Level {
-                Title = "11. 山菜とり", Goal = "山菜を全部とってからゴールへ（5 個以内）。",
-                Concept = "新しい命令：「山菜をとる」は、山菜のあるマスの上で使います。動く命令と組み合わせて、パターンを見つけよう。",
+                Title = "11. さんさいとり", Goal = "さんさいを ぜんぶ とってから ゴールへ（5こ いない）。",
+                Concept = "あたらしい めいれい：「さんさいを とる」は、さんさいの ある ところで つかうよ。おなじ かたちを みつけてみよう。",
                 Map = new[] { "Sv.v.vG" }, StartDir = 1,
                 Allowed = PickLoop, MaxBlocks = 5, Best = 4,
-                Hint = "くりかえす 3 回 { 進む, 山菜をとる, 進む }" },
+                Hint = "くりかえす 3かい { すすむ, さんさいを とる, すすむ }" },
             new Level {
-                Title = "12. 山菜はどこ？", Goal = "山菜がバラバラ。全部とってゴールへ（4 個以内）。",
-                Concept = "条件分岐：「もし 足元に山菜 なら とる」で、山菜がある所だけとれます。「もし」の条件を押して切り替えよう。",
+                Title = "12. さんさいは どこ？", Goal = "さんさいが ばらばらだよ。ぜんぶ とって ゴールへ（4こ いない）。",
+                Concept = "もしも：「もし あしもとに さんさい なら とる」で、さんさいが ある ところだけ とれるよ。「もし」の じょうけんを おすと かえられるよ。",
                 Map = new[] { "S.vv.v.vG" }, StartDir = 1,
                 Allowed = PickAll, MaxBlocks = 4, Best = 4,
-                Hint = "ゴールまでくりかえす { 進む, もし 足元に山菜 なら 山菜をとる }" },
+                Hint = "ゴールまで くりかえす { すすむ, もし あしもとに さんさい なら さんさいを とる }" },
             new Level {
-                Title = "13. 乳しぼり", Goal = "牛の乳を 3 回しぼってからゴールへ（8 個以内）。",
-                Concept = "反復：「乳をしぼる」は牛のほうを向いて使います。3 回しぼるなら「くりかえす 3 回」。しぼりすぎに注意！",
+                Title = "13. ちちしぼり", Goal = "うしの ちちを 3かい しぼってから ゴールへ（8こ いない）。",
+                Concept = "くりかえし：「ちちを しぼる」は うしの ほうを むいて つかうよ。3かい しぼるなら「くりかえす 3かい」だよ。しぼりすぎに きをつけてね！",
                 Map = new[] { "##c##", "S...G" }, StartDir = 1,
                 Allowed = MilkLoop, MaxBlocks = 8, Best = 8,
-                Hint = "進む, 進む, 左を向く, くりかえす 3 回 { 乳をしぼる }, 右を向く, 進む, 進む" },
+                Hint = "すすむ, すすむ, ひだりを むく, くりかえす 3かい { ちちを しぼる }, みぎを むく, すすむ, すすむ" },
             new Level {
-                Title = "14. 牛舎めぐり", Goal = "3 頭の牛を 3 回ずつしぼろう（7 個以内）。",
-                Concept = "入れ子のループ：「1 頭ぶんの仕事」をループにして、それをさらに牛の数だけくりかえします。",
+                Title = "14. うしごやを まわろう", Goal = "3とうの うしを 3かいずつ しぼろう（7こ いない）。",
+                Concept = "くりかえしの なかの くりかえし：「1とうぶんの おしごと」を くりかえしに して、それを うしの かずだけ くりかえすよ。",
                 Map = new[] { "#c#c#c#", "S.....G" }, StartDir = 1,
                 Allowed = MilkLoop, MaxBlocks = 7, Best = 7,
-                Hint = "くりかえす 3 回 { 進む, 左を向く, くりかえす 3 回 { 乳をしぼる }, 右を向く, 進む }" },
+                Hint = "くりかえす 3かい { すすむ, ひだりを むく, くりかえす 3かい { ちちを しぼる }, みぎを むく, すすむ }" },
             new Level {
-                Title = "15. 牧場のいちにち", Goal = "山菜をとって、牛の乳もしぼってゴールへ（9 個以内）。",
-                Concept = "まとめ：条件分岐を 2 つ使うと、山菜や牛がどこにいても対応できるプログラムになります。",
+                Title = "15. ぼくじょうの いちにち", Goal = "さんさいを とって、うしの ちちも しぼって ゴールへ（9こ いない）。",
+                Concept = "まとめ：「もしも」を 2つ つかうと、さんさいや うしが どこに いても うごける プログラムに なるよ。",
                 Map = new[] { "#c#c##c#", "Sv.vv.vG" }, StartDir = 1,
                 Allowed = Farm, MaxBlocks = 9, Best = 9,
-                Hint = "ゴールまでくりかえす { 進む, 左を向く, もし 前が牛 なら くりかえす 3 回 { 乳をしぼる }, 右を向く, もし 足元に山菜 なら 山菜をとる }" },
+                Hint = "ゴールまで くりかえす { すすむ, ひだりを むく, もし まえが うし なら くりかえす 3かい { ちちを しぼる }, みぎを むく, もし あしもとに さんさい なら さんさいを とる }" },
         };
     }
 
@@ -332,9 +332,9 @@ namespace BlockGame
 
         public static Level NewLevel(string[] map, int dir) => new Level
         {
-            Title = "じゆうにつくる",
-            Goal = "マップを押して壁やゴールを置き、自由にプログラムを作ろう。",
-            Concept = "全部のブロックが使えて、数の制限もありません。自分でステージを作って、友だちに問題を出してみよう！",
+            Title = "じゆうに つくる",
+            Goal = "マップを おして かべや ゴールを おいて、すきな プログラムを つくろう。",
+            Concept = "ぜんぶの ブロックが つかえるよ。かずの きまりも ないよ。じぶんで ステージを つくって、ともだちに もんだいを だしてみよう！",
             Map = map, StartDir = dir, Allowed = AllBlocks, MaxBlocks = 0, Best = 0, Hint = "",
         };
 
@@ -464,20 +464,20 @@ namespace BlockGame
     {
         public static readonly List<Note> Chapters = new List<Note>
         {
-            new Note { Title = "プログラムとは", Body =
-"プログラムは、コンピュータへの「命令の手順書」です。\nコンピュータは、書かれたとおりにしか動きません。気をきかせてはくれません。\nだから「何を」「どの順番で」やるかを、はっきり・正確に書く必要があります。\n\nこのゲームでは、ブロックを組み立ててロボットへの手順書を作ります。" },
-            new Note { Title = "順次（じゅんじ）", Body =
-"命令を上から順番に 1 つずつ実行することを「順次処理」といいます。\n\n例: 朝のしたく\n  1. 起きる  2. 顔を洗う  3. 着替える  4. 朝ごはんを食べる\n\n順番を変えると結果が変わります（着替えてから顔を洗うと服がぬれるかも）。\nプログラムも同じで、順番がとても大切です。" },
-            new Note { Title = "反復（はんぷく）・ループ", Body =
-"同じことを何度もくりかえすことを「反復」または「ループ」といいます。\n\n・回数が決まっている：くりかえす N 回\n・終わる条件が決まっている：ゴールまでくりかえす\n\nループを使うと、プログラムが短く、読みやすく、直しやすくなります。\n「同じパターンが出てきたらループにできないか？」と考えるクセをつけよう。\n\n注意: 終わらないループ（無限ループ）に気をつけよう。" },
-            new Note { Title = "条件分岐（じょうけんぶんき）", Body =
-"状況によってやることを変えることを「条件分岐」といいます。\n\n  もし 雨 なら 傘を持つ\n  でなければ 帽子をかぶる\n\nロボットなら「もし 前が壁 なら 曲がる、でなければ 進む」。\nブロックの「前が壁」の部分を押すと、右が壁・左が道・ゴール などに条件を切り替えられます。\n条件分岐とループを組み合わせると、道の形が変わっても動けるプログラムが作れます。" },
-            new Note { Title = "デバッグ", Body =
-"プログラムの間違い（バグ）を見つけて直すことを「デバッグ」といいます。\nプロのプログラマーも、時間の多くをデバッグに使っています。失敗は普通のことです！\n\nデバッグのコツ:\n 1. 「1 ステップ」ボタンで 1 つずつ動かして観察する\n 2. どのブロックで思っていた動きと違ったかを見つける\n 3. なぜそうなったかを考えて、1 か所ずつ直す" },
-            new Note { Title = "牧場のしごと", Body =
-"ステージ 11 からは、ロボットが牧場で働きます。\n\n・山菜をとる … 山菜のあるマスの上で使う\n・乳をしぼる … 牛のほうを向いて使う（1 頭 3 回まで）\n\n牛のいるマスには入れません。「前が牛」「足元に山菜」の条件を「もし」に使うと、\n山菜や牛がどこにあっても動けるプログラムが作れます。\n\n「何回しぼる？」「どこでとる？」と、命令の回数と場所を考えるのがポイントです。" },
-            new Note { Title = "SQL とのつながり", Body =
-"SQL も「コンピュータへの命令」ですが、書き方が少し違います。\n\n・ブロックプログラミング … 「どうやって」動くかを手順で書く（手続き型）\n・SQL … 「何が欲しいか」を書くと、やり方はデータベースが考えてくれる（宣言型）\n\nでも考え方は共通しています。\n ・WHERE は条件分岐に似ている（条件に合う行だけ選ぶ）\n ・SELECT はすべての行に対してくりかえし処理をしているようなもの\n両方を学ぶと、プログラムの考え方がもっとよくわかります。" },
+            new Note { Title = "プログラムって なに？", Body =
+"プログラムは、コンピュータに「こうしてね」と つたえる めいれいの ならびだよ。\nコンピュータは、かいてある とおりにしか うごかないよ。\nだから「なにを」「どの じゅんばんで」やるのか、はっきり かいて あげようね。\n\nこのゲームでは、ブロックを ならべて、ロボットに おしえて あげるよ。" },
+            new Note { Title = "じゅんばん", Body =
+"めいれいを うえから じゅんばんに ひとつずつ やる ことを「じゅんばん」と いうよ。\n\nたとえば あさの したく:\n  1. おきる  2. かおを あらう  3. きがえる  4. あさごはんを たべる\n\nじゅんばんが かわると、けっかも かわるよ（きがえてから かおを あらうと ふくが ぬれちゃうね）。\nプログラムも おなじで、じゅんばんが とっても だいじだよ。" },
+            new Note { Title = "くりかえし", Body =
+"おなじ ことを なんども やる ことを「くりかえし」と いうよ。\n\n・なんかいか きまっている：くりかえす ○かい\n・おわる ところが きまっている：ゴールまで くりかえす\n\nくりかえしを つかうと、プログラムが みじかく なって、よみやすく なるよ。\n「おなじ かたちが でてきたら、くりかえしに できないかな？」と かんがえて みよう。\n\nきをつけて: おわらない くりかえしに ならないようにね。" },
+            new Note { Title = "もしも", Body =
+"ようすに あわせて やる ことを かえる ことを「もしも」と いうよ。\n\n  もし あめ なら かさを もつ\n  ちがうなら ぼうしを かぶる\n\nロボットなら「もし まえが かべ なら まがる、ちがうなら すすむ」だよ。\nブロックの「まえが かべ」の ところを おすと、みぎが かべ・ひだりが みち・ゴール などに かえられるよ。\n「もしも」と「くりかえし」を いっしょに つかうと、みちの かたちが かわっても うごく プログラムが つくれるよ。" },
+            new Note { Title = "まちがいなおし（デバッグ）", Body =
+"プログラムの まちがい（バグ）を みつけて なおす ことを「デバッグ」と いうよ。\nプログラムを つくる おとなも、まちがいなおしに たくさん じかんを つかうよ。しっぱいしても だいじょうぶ！\n\nコツ:\n 1. 「1 ステップ」ボタンで ひとつずつ うごかして みる\n 2. どの ブロックで おもった うごきと ちがったか さがす\n 3. なんでかな？と かんがえて、ひとつずつ なおす" },
+            new Note { Title = "ぼくじょうの おしごと", Body =
+"ステージ 11からは、ロボットが ぼくじょうで はたらくよ。\n\n・さんさいを とる … さんさいの ある ところで つかうよ\n・ちちを しぼる … うしの ほうを むいて つかうよ（1とう 3かいまで）\n\nうしの いる ところには はいれないよ。「まえが うし」「あしもとに さんさい」を「もし」に つかうと、\nさんさいや うしが どこに いても うごく プログラムが つくれるよ。\n\n「なんかい しぼるかな？」「どこで とるかな？」と かんがえて みてね。" },
+            new Note { Title = "SQL と おなじところ", Body =
+"SQL も コンピュータに「こうしてね」と つたえる ものだよ。でも、かきかたが ちょっと ちがうよ。\n\n・ブロック … 「どうやって うごくか」を じゅんばんに かくよ\n・SQL … 「なにが ほしいか」を かくと、やりかたは データベースが かんがえて くれるよ\n\nでも、にている ところも あるよ。\n ・WHERE は「もしも」に にているよ（あう ものだけ えらぶよ）\n ・SELECT は ぜんぶの ぎょうに くりかえしを しているようなものだよ\nりょうほう まなぶと、プログラムの かんがえかたが もっと わかるよ。" },
         };
     }
 }

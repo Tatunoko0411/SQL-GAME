@@ -65,7 +65,7 @@ namespace MiniSql
 
         public Table Get(string name)
         {
-            if (!Tables.TryGetValue(name, out var t)) throw new SqlException($"テーブル「{name}」は存在しません");
+            if (!Tables.TryGetValue(name, out var t)) throw new SqlException($"ひょう「{name}」は ないよ");
             return t;
         }
 

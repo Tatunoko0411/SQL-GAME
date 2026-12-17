@@ -37,7 +37,7 @@ namespace Common
         /// <summary>メニュー画面の左下（クレジットボタンの右隣）に「設定」ボタンを置く。</summary>
         public static Button AddMenuButton(Transform safeArea)
         {
-            var b = UiKit.Button(safeArea, "SettingsButton", "設定");
+            var b = UiKit.Button(safeArea, "SettingsButton", "せってい");
             float x = UiKit.Margin + UiKit.NavW + UiKit.Gap;
             ((RectTransform)b.transform).Anchor(0, 0, 0, 0, x, UiKit.Margin, -(x + UiKit.BtnW), -(UiKit.Margin + UiKit.BtnH));
             return b;
@@ -46,7 +46,7 @@ namespace Common
         /// <summary>ゲーム画面のヘッダーの右端に「設定」ボタンを置く。</summary>
         public static Button AddHeaderButton(Transform header)
         {
-            return UiKit.Button(header, "SettingsButton", "設定").Size(UiKit.BtnW, UiKit.BtnH);
+            return UiKit.Button(header, "SettingsButton", "せってい").Size(UiKit.BtnW, UiKit.BtnH);
         }
 
         // ================= 画面の生成 =================
@@ -77,16 +77,16 @@ namespace Common
             rt.sizeDelta = new Vector2(620, 420);
             box.VLayout(14, 28);
 
-            UiKit.Label(box.transform, "Title", "設定", 32, UiKit.TitleColor, TextAnchor.MiddleCenter, FontStyle.Bold).Size(h: 44);
+            UiKit.Label(box.transform, "Title", "せってい", 32, UiKit.TitleColor, TextAnchor.MiddleCenter, FontStyle.Bold).Size(h: 44);
 
-            Row(box.transform, "Master", "全体音量", SoundSettings.Master, v => SoundSettings.Master = v, false);
+            Row(box.transform, "Master", "ぜんぶの おと", SoundSettings.Master, v => SoundSettings.Master = v, false);
             Row(box.transform, "Bgm", "BGM", SoundSettings.Bgm, v => SoundSettings.Bgm = v, false);
-            Row(box.transform, "Se", "効果音（SE）", SoundSettings.Se, v => SoundSettings.Se = v, true);
+            Row(box.transform, "Se", "こうかおん（SE）", SoundSettings.Se, v => SoundSettings.Se = v, true);
 
             UiKit.Node("Space", box.transform).Size(flexH: 1);
             var foot = UiKit.Node("Footer", box.transform); foot.HLayout(UiKit.Gap); foot.Size(h: UiKit.BtnH);
             foot.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
-            var close = UiKit.Button(foot, "CloseButton", "閉じる", onClick: panel.Close).Size(UiKit.NavW, UiKit.BtnH);
+            var close = UiKit.Button(foot, "CloseButton", "とじる", onClick: panel.Close).Size(UiKit.NavW, UiKit.BtnH);
             close.MarkDecide();
 
             return panel;

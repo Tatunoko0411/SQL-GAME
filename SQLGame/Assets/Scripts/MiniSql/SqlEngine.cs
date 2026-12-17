@@ -45,7 +45,7 @@ namespace MiniSql
                     var sb = new StringBuilder();
                     while (true)
                     {
-                        if (i >= s.Length) throw new SqlException("文字列の ' が閉じていません");
+                        if (i >= s.Length) throw new SqlException("もじの さいごの ' が たりないよ");
                         if (s[i] == '\'')
                         {
                             if (i + 1 < s.Length && s[i + 1] == '\'') { sb.Append('\''); i += 2; continue; }
@@ -66,7 +66,7 @@ namespace MiniSql
                     {
                         list.Add(new Token(TK.Symbol, c.ToString())); i++;
                     }
-                    else throw new SqlException($"使えない文字があります: '{c}'");
+                    else throw new SqlException($"つかえない もじが あるよ: '{c}'");
                 }
             }
             list.Add(new Token(TK.End, ""));
@@ -121,12 +121,12 @@ namespace MiniSql
         bool IsSym(string s, int o = 0) => Peek(o).Kind == TK.Symbol && Peek(o).Text == s;
         bool AcceptKw(string k) { if (IsKw(k)) { p++; return true; } return false; }
         bool AcceptSym(string s) { if (IsSym(s)) { p++; return true; } return false; }
-        void ExpectKw(string k) { if (!AcceptKw(k)) throw new SqlException($"「{k}」が必要な場所に「{Peek()}」があります"); }
-        void ExpectSym(string s) { if (!AcceptSym(s)) throw new SqlException($"「{s}」が必要な場所に「{Peek()}」があります"); }
+        void ExpectKw(string k) { if (!AcceptKw(k)) throw new SqlException($"「{k}」が ほしい ところに「{Peek()}」が あるよ"); }
+        void ExpectSym(string s) { if (!AcceptSym(s)) throw new SqlException($"「{s}」が ほしい ところに「{Peek()}」が あるよ"); }
         string Ident(string what)
         {
             var k = Peek();
-            if (k.Kind != TK.Ident || Reserved.Contains(k.Text)) throw new SqlException($"{what}が必要な場所に「{k}」があります");
+            if (k.Kind != TK.Ident || Reserved.Contains(k.Text)) throw new SqlException($"{what}が ほしい ところに「{k}」が あるよ");
             p++; return k.Text;
         }
 
@@ -137,9 +137,9 @@ namespace MiniSql
             else if (IsKw("INSERT")) s = ParseInsert();
             else if (IsKw("UPDATE")) s = ParseUpdate();
             else if (IsKw("DELETE")) s = ParseDelete();
-            else throw new SqlException($"SQL は SELECT / INSERT / UPDATE / DELETE で始めてください（先頭: 「{Peek()}」）");
+            else throw new SqlException($"SQL は SELECT か INSERT か UPDATE か DELETE から はじめてね（さいしょは「{Peek()}」になっているよ）");
             AcceptSym(";");
-            if (Peek().Kind != TK.End) throw new SqlException($"「{Peek()}」の付近に文法エラーがあります");
+            if (Peek().Kind != TK.End) throw new SqlException($"「{Peek()}」の ちかくが ちがうみたい");
             return s;
         }
 
@@ -155,14 +155,14 @@ namespace MiniSql
                 else
                 {
                     var it = new SelItem { E = ParseExpr() };
-                    if (AcceptKw("AS")) it.Alias = Ident("別名");
+                    if (AcceptKw("AS")) it.Alias = Ident("あだ名");
                     else if (Peek().Kind == TK.Ident && !Reserved.Contains(Peek().Text)) it.Alias = Next().Text;
                     s.Items.Add(it);
                 }
             } while (AcceptSym(","));
 
             ExpectKw("FROM");
-            s.From = Ident("テーブル名");
+            s.From = Ident("ひょうの なまえ");
             s.FromAlias = TableAlias();
             while (true)
             {
@@ -170,7 +170,7 @@ namespace MiniSql
                 if (AcceptKw("LEFT")) { left = true; AcceptKw("OUTER"); ExpectKw("JOIN"); }
                 else if (AcceptKw("INNER")) ExpectKw("JOIN");
                 else if (!AcceptKw("JOIN")) break;
-                var j = new JoinClause { Left = left, Table = Ident("テーブル名") };
+                var j = new JoinClause { Left = left, Table = Ident("ひょうの なまえ") };
                 j.Alias = TableAlias();
                 ExpectKw("ON");
                 j.On = ParseExpr();
@@ -191,7 +191,7 @@ namespace MiniSql
             }
             if (AcceptKw("LIMIT"))
             {
-                if (Peek().Kind != TK.Number) throw new SqlException("LIMIT の後には数値が必要です");
+                if (Peek().Kind != TK.Number) throw new SqlException("LIMIT の あとには すうじを かいてね");
                 s.Limit = int.Parse(Next().Text, CultureInfo.InvariantCulture);
             }
             return s;
@@ -199,7 +199,7 @@ namespace MiniSql
 
         string TableAlias()
         {
-            if (AcceptKw("AS")) return Ident("別名");
+            if (AcceptKw("AS")) return Ident("あだ名");
             if (Peek().Kind == TK.Ident && !Reserved.Contains(Peek().Text)) return Next().Text;
             return null;
         }
@@ -207,11 +207,11 @@ namespace MiniSql
         InsertStmt ParseInsert()
         {
             ExpectKw("INSERT"); ExpectKw("INTO");
-            var s = new InsertStmt { Table = Ident("テーブル名") };
+            var s = new InsertStmt { Table = Ident("ひょうの なまえ") };
             if (AcceptSym("("))
             {
                 s.Cols = new List<string>();
-                do s.Cols.Add(Ident("列名")); while (AcceptSym(","));
+                do s.Cols.Add(Ident("れつの なまえ")); while (AcceptSym(","));
                 ExpectSym(")");
             }
             ExpectKw("VALUES");
@@ -229,9 +229,9 @@ namespace MiniSql
         UpdateStmt ParseUpdate()
         {
             ExpectKw("UPDATE");
-            var s = new UpdateStmt { Table = Ident("テーブル名") };
+            var s = new UpdateStmt { Table = Ident("ひょうの なまえ") };
             ExpectKw("SET");
-            do { var c = Ident("列名"); ExpectSym("="); s.Sets.Add((c, ParseExpr())); } while (AcceptSym(","));
+            do { var c = Ident("れつの なまえ"); ExpectSym("="); s.Sets.Add((c, ParseExpr())); } while (AcceptSym(","));
             if (AcceptKw("WHERE")) s.Where = ParseExpr();
             return s;
         }
@@ -239,7 +239,7 @@ namespace MiniSql
         DeleteStmt ParseDelete()
         {
             ExpectKw("DELETE"); ExpectKw("FROM");
-            var s = new DeleteStmt { Table = Ident("テーブル名") };
+            var s = new DeleteStmt { Table = Ident("ひょうの なまえ") };
             if (AcceptKw("WHERE")) s.Where = ParseExpr();
             return s;
         }
@@ -330,10 +330,10 @@ namespace MiniSql
                     ExpectSym(")");
                     return f;
                 }
-                if (AcceptSym(".")) return new ColRef { Table = k.Text, Name = Ident("列名") };
+                if (AcceptSym(".")) return new ColRef { Table = k.Text, Name = Ident("れつの なまえ") };
                 return new ColRef { Name = k.Text };
             }
-            throw new SqlException($"「{k}」の付近に文法エラーがあります");
+            throw new SqlException($"「{k}」の ちかくが ちがうみたい");
         }
     }
 
@@ -349,7 +349,7 @@ namespace MiniSql
     {
         public static ResultSet Execute(Database db, string sql)
         {
-            if (string.IsNullOrWhiteSpace(sql)) throw new SqlException("SQL が空です");
+            if (string.IsNullOrWhiteSpace(sql)) throw new SqlException("SQL が からっぽだよ");
             var stmt = new Parser(sql).ParseStatement();
             switch (stmt)
             {
@@ -358,7 +358,7 @@ namespace MiniSql
                 case UpdateStmt s: return ExecUpdate(db, s);
                 case DeleteStmt s: return ExecDelete(db, s);
             }
-            throw new SqlException("未対応の文です");
+            throw new SqlException("この SQL は まだ つかえないよ");
         }
 
         // ---------- SELECT ----------
@@ -390,7 +390,7 @@ namespace MiniSql
 
             if (s.Where != null)
             {
-                if (ContainsAgg(s.Where)) throw new SqlException("WHERE では集計関数は使えません（HAVING を使いましょう）");
+                if (ContainsAgg(s.Where)) throw new SqlException("WHERE では かぞえることばは つかえないよ（HAVING を つかおうね）");
                 rows = rows.Where(r => Truthy(Eval(s.Where, new Ctx { Cols = cols, Row = r }))).ToList();
             }
 
@@ -404,7 +404,7 @@ namespace MiniSql
                     foreach (var c in cols)
                         if (it.StarTable == null || string.Equals(c.Item1, it.StarTable, StringComparison.OrdinalIgnoreCase))
                         { outItems.Add((new ColRef { Table = c.Item1, Name = c.Item2 }, c.Item2)); any = true; }
-                    if (!any) throw new SqlException($"テーブル「{it.StarTable}」は FROM にありません");
+                    if (!any) throw new SqlException($"ひょう「{it.StarTable}」は FROM に ないよ");
                 }
                 else outItems.Add((it.E, it.Alias ?? (it.E is ColRef cr ? cr.Name : it.E.ToString())));
             }
@@ -467,7 +467,7 @@ namespace MiniSql
 
             if (s.Limit.HasValue) pairs = pairs.Take(s.Limit.Value).ToList();
             result.Rows = pairs.Select(pp => pp.row).ToList();
-            result.Message = $"{result.Rows.Count} 行が見つかりました";
+            result.Message = $"{result.Rows.Count} ぎょう みつかったよ";
             return result;
         }
 
@@ -485,23 +485,23 @@ namespace MiniSql
         {
             var t = db.Get(s.Table);
             var idx = s.Cols == null ? Enumerable.Range(0, t.Columns.Count).ToList()
-                : s.Cols.Select(c => { int i = t.IndexOf(c); if (i < 0) throw new SqlException($"列「{c}」はテーブル「{t.Name}」にありません"); return i; }).ToList();
+                : s.Cols.Select(c => { int i = t.IndexOf(c); if (i < 0) throw new SqlException($"れつ「{c}」は ひょう「{t.Name}」に ないよ"); return i; }).ToList();
             var empty = new Ctx { Cols = new List<(string, string)>(), Row = new object[0] };
             foreach (var r in s.Rows)
             {
-                if (r.Count != idx.Count) throw new SqlException($"列の数({idx.Count})と値の数({r.Count})が一致しません");
+                if (r.Count != idx.Count) throw new SqlException($"れつの かず({idx.Count})と あたいの かず({r.Count})が ちがうよ");
                 var row = new object[t.Columns.Count];
                 for (int i = 0; i < idx.Count; i++) row[idx[i]] = Eval(r[i], empty);
                 t.Rows.Add(row);
             }
-            return new ResultSet { Message = $"{s.Rows.Count} 行を追加しました" };
+            return new ResultSet { Message = $"{s.Rows.Count} ぎょうを ふやしたよ" };
         }
 
         static ResultSet ExecUpdate(Database db, UpdateStmt s)
         {
             var t = db.Get(s.Table);
             var cols = t.Columns.Select(c => (t.Name, c)).ToList();
-            var sets = s.Sets.Select(x => { int i = t.IndexOf(x.col); if (i < 0) throw new SqlException($"列「{x.col}」はテーブル「{t.Name}」にありません"); return (i, x.e); }).ToList();
+            var sets = s.Sets.Select(x => { int i = t.IndexOf(x.col); if (i < 0) throw new SqlException($"れつ「{x.col}」は ひょう「{t.Name}」に ないよ"); return (i, x.e); }).ToList();
             int n = 0;
             for (int r = 0; r < t.Rows.Count; r++)
             {
@@ -511,7 +511,7 @@ namespace MiniSql
                 foreach (var (i, e) in sets) nr[i] = Eval(e, ctx);
                 t.Rows[r] = nr; n++;
             }
-            return new ResultSet { Message = $"{n} 行を更新しました" };
+            return new ResultSet { Message = $"{n} ぎょうを かえたよ" };
         }
 
         static ResultSet ExecDelete(Database db, DeleteStmt s)
@@ -519,7 +519,7 @@ namespace MiniSql
             var t = db.Get(s.Table);
             var cols = t.Columns.Select(c => (t.Name, c)).ToList();
             int n = t.Rows.RemoveAll(r => s.Where == null || Truthy(Eval(s.Where, new Ctx { Cols = cols, Row = r })));
-            return new ResultSet { Message = $"{n} 行を削除しました" };
+            return new ResultSet { Message = $"{n} ぎょうを けしたよ" };
         }
 
         // ---------- expression evaluation ----------
@@ -574,7 +574,7 @@ namespace MiniSql
                 case Bin b: return EvalBin(b, c);
                 case FuncE f: return EvalFunc(f, c);
             }
-            throw new SqlException("評価できない式です");
+            throw new SqlException("この しきは けいさん できないよ");
         }
 
         static object Lookup(ColRef cr, Ctx c)
@@ -584,10 +584,10 @@ namespace MiniSql
             {
                 if (!string.Equals(c.Cols[i].col, cr.Name, StringComparison.OrdinalIgnoreCase)) continue;
                 if (cr.Table != null && !string.Equals(c.Cols[i].table, cr.Table, StringComparison.OrdinalIgnoreCase)) continue;
-                if (found >= 0) throw new SqlException($"列「{cr.Name}」が複数のテーブルにあります。「テーブル名.{cr.Name}」と書きましょう");
+                if (found >= 0) throw new SqlException($"れつ「{cr.Name}」が いくつかの ひょうに あるよ。「ひょうの なまえ.{cr.Name}」と かいてね");
                 found = i;
             }
-            if (found < 0) throw new SqlException($"列「{cr}」は存在しません");
+            if (found < 0) throw new SqlException($"れつ「{cr}」は ないよ");
             return c.Row[found];
         }
 
@@ -637,7 +637,7 @@ namespace MiniSql
                 case "/": return dy == 0 ? null : (object)(dx / dy);
                 case "%": return dy == 0 ? null : (object)(dx % dy);
             }
-            throw new SqlException("未対応の演算子: " + b.Op);
+            throw new SqlException("つかえない しるしだよ: " + b.Op);
         }
 
         static object EvalFunc(FuncE f, Ctx c)
@@ -646,7 +646,7 @@ namespace MiniSql
             {
                 var rows = c.Group ?? new List<object[]> { c.Row };
                 if (f.Name == "COUNT" && f.Star) return (long)rows.Count;
-                if (f.Args.Count != 1) throw new SqlException($"{f.Name} には引数が1つ必要です");
+                if (f.Args.Count != 1) throw new SqlException($"{f.Name} には ( ) の なかに 1つ ひつようだよ");
                 var vals = rows.Select(r => Eval(f.Args[0], new Ctx { Cols = c.Cols, Row = r })).Where(v => v != null).ToList();
                 if (f.Distinct) { var seen = new HashSet<string>(); vals = vals.Where(v => seen.Add(KeyOf(v))).ToList(); }
                 switch (f.Name)
@@ -675,7 +675,7 @@ namespace MiniSql
                     }
                 case "ABS": return args[0] == null ? null : args[0] is long l ? (object)Math.Abs(l) : Math.Abs(ToNum(args[0]));
             }
-            throw new SqlException($"関数「{f.Name}」は使えません");
+            throw new SqlException($"ことば「{f.Name}」は つかえないよ");
         }
 
         // ---------- helpers ----------
@@ -696,7 +696,7 @@ namespace MiniSql
             if (v is double d) return d;
             if (v is bool b) return b ? 1 : 0;
             if (double.TryParse(Convert.ToString(v, CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out var r)) return r;
-            throw new SqlException($"「{v}」は数値ではありません");
+            throw new SqlException($"「{v}」は すうじじゃ ないよ");
         }
 
         static int Cmp(object a, object b)

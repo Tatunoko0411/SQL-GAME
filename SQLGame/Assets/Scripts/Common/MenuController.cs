@@ -47,10 +47,10 @@ namespace Common
             var canvas = UiKit.CreateCanvas();
             var ctl = new GameObject("MenuController").AddComponent<MenuController>();
 
-            var title = UiKit.Label(canvas, "Title", "プログラミング学習ゲーム", 46, UiKit.TitleColor, TextAnchor.MiddleCenter, FontStyle.Bold);
+            var title = UiKit.Label(canvas, "Title", "プログラミングを あそんで まなぼう", 46, UiKit.TitleColor, TextAnchor.MiddleCenter, FontStyle.Bold);
             ((RectTransform)title.transform).Anchor(0, 1, 1, 1, 0, -96, 0, 22);
             title.enableAutoSizing = true; title.fontSizeMin = 24; title.fontSizeMax = 46;
-            var sub = UiKit.Label(canvas, "Subtitle", "学びたいコースを選ぼう", 22, UiKit.TextColor, TextAnchor.MiddleCenter);
+            var sub = UiKit.Label(canvas, "Subtitle", "あそびたい ほうを えらんでね", 22, UiKit.TextColor, TextAnchor.MiddleCenter);
             ((RectTransform)sub.transform).Anchor(0, 1, 1, 1, 0, -130, 0, 96);
 
             // カードの領域は画面の高さに合わせて伸び縮みする（スマホの横画面でも重ならない）
@@ -58,14 +58,14 @@ namespace Common
             var h = cards.HLayout(60); h.childAlignment = TextAnchor.MiddleCenter;
             h.childForceExpandHeight = false;
 
-            Card(cards, "BlockCard", "icon_blocks", "ブロックでプログラミング", "はじめにおすすめ",
-                 "スクラッチのようにブロックを組み立てて\nロボットを動かそう。\n\n順次・くりかえし・条件分岐など\nプログラムの考え方の基本が学べます。",
+            Card(cards, "BlockCard", "icon_blocks", "ブロックで プログラミング", "はじめは こっち",
+                 "ブロックを ならべて\nロボットを うごかそう。\n\nじゅんばん・くりかえし・もしも など\nプログラムの かんがえかたが わかるよ。",
                  out ctl.blockProgress, out ctl.blockStart);
-            Card(cards, "SqlCard", "icon_sql", "SQL クエスト", "教科書つき",
-                 "SQL の穴埋め問題を解いて、\n本物のようにデータベースを動かそう。\n\nデータの取り出し・集計・結合など\nデータベースの使い方が学べます。",
+            Card(cards, "SqlCard", "icon_sql", "SQL クエスト", "きょうかしょ つき",
+                 "SQL の あなうめ もんだいを といて、\nデータベースを うごかそう。\n\nデータを だす・かぞえる・つなぐ など\nデータベースの つかいかたが わかるよ。",
                  out ctl.sqlProgress, out ctl.sqlStart);
 
-            ctl.quitButton = UiKit.Button(canvas, "QuitButton", "終了"); // iOS では実行時に非表示
+            ctl.quitButton = UiKit.Button(canvas, "QuitButton", "おわる"); // iOS では実行時に非表示
             ((RectTransform)ctl.quitButton.transform).Anchor(1, 0, 1, 0, -(UiKit.Margin + UiKit.NavW), UiKit.Margin, UiKit.Margin, -(UiKit.Margin + UiKit.BtnH));
             AddCreditButton(ctl, canvas);
             ctl.settingsButton = SettingsPanel.AddMenuButton(canvas);
