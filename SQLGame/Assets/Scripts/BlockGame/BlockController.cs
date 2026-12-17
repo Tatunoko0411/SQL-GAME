@@ -524,14 +524,52 @@ namespace BlockGame
             UiKit.Button(row, "Delete", "削除", "btn", 14, () => { list.RemoveAt(i); target = program; RebuildProgram(); }).Size(UiKit.SmallW, UiKit.SmallH);
         }
 
-        /// <summary>押すたびに条件が切り替わるボタン（前が壁 → 右が壁 → … → ゴール → 前が壁）。</summary>
+        /// <summary>押すと条件の一覧（プルダウン）が開き、選んだ条件に切り替わるボタン。</summary>
         void CondButton(Transform parent, Block b)
         {
-            UiKit.Button(parent, "Cond", Block.CondLabel(b.Cond) + " ▼", "btn", 16, () =>
+            Button btn = null;
+            btn = UiKit.Button(parent, "Cond", Block.CondLabel(b.Cond) + " ▼", "btn", 16, () => OpenCondMenu(btn.GetComponent<RectTransform>(), b));
+            btn.Size(116, UiKit.SmallH - 4);
+        }
+
+        void OpenCondMenu(RectTransform anchor, Block b)
+        {
+            var canvas = anchor.GetComponentInParent<Canvas>().rootCanvas;
+            var root = (RectTransform)canvas.transform;
+
+            // 画面全体を覆う透明ブロッカー（外側クリックで閉じる）
+            var blocker = UiKit.Node("CondMenu", root);
+            blocker.Fill();
+            var bi = blocker.gameObject.AddComponent<Image>();
+            bi.color = new Color(0, 0, 0, 0.01f);
+            blocker.gameObject.AddComponent<Button>().onClick.AddListener(() => Destroy(blocker.gameObject));
+
+            const float itemH = 34f, w = 150f;
+            var list = UiKit.Node("List", blocker);
+            list.anchorMin = list.anchorMax = list.pivot = new Vector2(0, 1);
+            var corners = new Vector3[4];
+            anchor.GetWorldCorners(corners); // 0:左下
+            Vector2 local;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(root,
+                RectTransformUtility.WorldToScreenPoint(canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera, corners[0]),
+                canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera, out local);
+            Vector2 topLeft = local + new Vector2(root.rect.width * root.pivot.x, -root.rect.height * (1 - root.pivot.y));
+            float h = itemH * Block.CondCount;
+            topLeft.y = Mathf.Max(topLeft.y, h - root.rect.height); // 画面下にはみ出さないよう調整
+            list.anchoredPosition = topLeft;
+            list.sizeDelta = new Vector2(w, h);
+            list.VLayout(0);
+
+            for (int i = 0; i < Block.CondCount; i++)
             {
-                b.Cond = (Cond)(((int)b.Cond + 1) % Block.CondCount);
-                RebuildProgram();
-            }).Size(116, UiKit.SmallH - 4);
+                var c = (Cond)i;
+                UiKit.Button(list, "Opt", Block.CondLabel(c), c == b.Cond ? "btn_on" : "btn", 16, () =>
+                {
+                    Destroy(blocker.gameObject);
+                    b.Cond = c;
+                    RebuildProgram();
+                }).Size(w, itemH);
+            }
         }
 
         static TextMeshProUGUI Bold(Transform parent, string text)
