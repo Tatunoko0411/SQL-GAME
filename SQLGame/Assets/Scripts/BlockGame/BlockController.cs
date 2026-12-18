@@ -12,6 +12,14 @@ namespace BlockGame
     /// ブロックプログラミングの画面。レイアウトはヒエラルキーの Canvas 上にあり、
     /// ここではブロック・ステージ・ロボットの表示を更新する。
     /// </summary>
+    /// <summary>ドラッグ量を受け取るだけの部品。タップ（マスの編集）はそのまま通る。</summary>
+    public class DragRelay : MonoBehaviour, UnityEngine.EventSystems.IBeginDragHandler, UnityEngine.EventSystems.IDragHandler
+    {
+        public System.Action<Vector2> onDrag;
+        public void OnBeginDrag(UnityEngine.EventSystems.PointerEventData e) { }
+        public void OnDrag(UnityEngine.EventSystems.PointerEventData e) => onDrag?.Invoke(e.delta);
+    }
+
     public class BlockController : MonoBehaviour
     {
         static readonly Color CMotion = new Color(0.30f, 0.55f, 1f), CLoop = new Color(1f, 0.62f, 0.18f),
@@ -71,6 +79,9 @@ namespace BlockGame
         RectTransform editorBar;
 
         bool Free => levelIndex == BlockLevels.Levels.Count;
+        bool editMode;                       // じゆうにつくる：マップを「つくる」画面か、「あそぶ」画面か
+        bool Editing => Free && editMode;
+        Button modeButton;
         Level L => Free ? freeLevel : BlockLevels.Levels[levelIndex];
 
         void Start()
@@ -98,6 +109,7 @@ namespace BlockGame
 
         void Update()
         {
+            HandleZoomInput();
             if (!running) return;
             timer += Time.deltaTime;
             if (timer >= 1.05f - speedSlider.value) { timer = 0; Advance(); }
@@ -107,6 +119,7 @@ namespace BlockGame
         void LoadLevel(int i)
         {
             levelIndex = i;
+            editMode = Free;   // じゆうモードは まず マップづくりから
             PlayerPrefs.SetInt("block_current", i);
             program = Free ? FreeStage.LoadProgram() : new List<Block>();
             target = program;
@@ -117,6 +130,8 @@ namespace BlockGame
             hintText.gameObject.SetActive(false);
             hintButton.gameObject.SetActive(!Free);
             Msg("", Color.white);
+            gridZoom = 1; gridPan = Vector2.zero;
+            ApplyModeUi();
             RebuildEditorBar();
             BuildGrid();
             ResetWorld();
@@ -134,9 +149,69 @@ namespace BlockGame
             RefreshButtons();
         }
 
+        RectTransform gridRoot;   // 拡大・移動するのはこの中身
+        float gridZoom = 1; Vector2 gridPan;
+        float pinchDist; Vector2 pinchMid;
+
+        void EnsureGridRoot()
+        {
+            if (gridRoot != null) return;
+            if (gridArea.GetComponent<RectMask2D>() == null) gridArea.gameObject.AddComponent<RectMask2D>();
+            gridRoot = UiKit.Node("GridRoot", gridArea);
+            gridRoot.Fill();
+            // すきまも ひろえるように、すきとおった絵を しいて 1本指のドラッグで うごかす
+            var bg = gridRoot.gameObject.AddComponent<Image>();
+            bg.color = new Color(0, 0, 0, 0); bg.raycastTarget = true;
+            gridRoot.gameObject.AddComponent<DragRelay>().onDrag = d =>
+            {
+                if (Input.touchCount >= 2) return;   // 2本指のときは ピンチのほうで うごかす
+                gridPan += d / gridArea.lossyScale.x;
+                ApplyGridZoom();
+            };
+        }
+
+        void ApplyGridZoom()
+        {
+            gridZoom = Mathf.Clamp(gridZoom, 1f, 4f);
+            var half = gridArea.rect.size * gridZoom / 2;   // はしの マスも まんなかまで うごかせる
+            gridPan = new Vector2(Mathf.Clamp(gridPan.x, -half.x, half.x), Mathf.Clamp(gridPan.y, -half.y, half.y));
+            gridRoot.localScale = new Vector3(gridZoom, gridZoom, 1);
+            gridRoot.anchoredPosition = gridPan;
+        }
+
+        /// <summary>2本指でステージを拡大・縮小・移動。マウスはホイールで拡大・縮小。</summary>
+        void HandleZoomInput()
+        {
+            if (gridRoot == null) return;
+            if (Input.touchCount == 2)
+            {
+                var a = Input.GetTouch(0).position; var b = Input.GetTouch(1).position;
+                float d = Vector2.Distance(a, b); var mid = (a + b) / 2;
+                if (Input.GetTouch(1).phase == TouchPhase.Began || Input.GetTouch(0).phase == TouchPhase.Began)
+                    pinchDist = RectTransformUtility.RectangleContainsScreenPoint(gridArea, mid, null) ? d : 0;
+                else if (pinchDist > 0)
+                {
+                    gridZoom *= d / pinchDist;
+                    gridPan += (mid - pinchMid) / gridArea.lossyScale.x;
+                    ApplyGridZoom();
+                    pinchDist = d;
+                }
+                pinchMid = mid;
+            }
+            else
+            {
+                pinchDist = 0;
+                float wheel = Input.mouseScrollDelta.y;
+                if (wheel != 0 && RectTransformUtility.RectangleContainsScreenPoint(gridArea, Input.mousePosition, null))
+                { gridZoom *= 1 + wheel * 0.15f; ApplyGridZoom(); }
+            }
+        }
+
         void BuildGrid()
         {
-            UiKit.Clear(gridArea);
+            EnsureGridRoot();
+            ApplyGridZoom();
+            UiKit.Clear(gridRoot);
             var w = new World(L);
             ComputeCellSize(w);
             float ox = -cellSize * w.W / 2, oy = cellSize * w.H / 2;
@@ -144,23 +219,23 @@ namespace BlockGame
             for (int y = 0; y < w.H; y++)
                 for (int x = 0; x < w.W; x++)
                 {
-                    var img = UiKit.Img(gridArea, $"Cell_{x}_{y}", L.Map[y][x] == '#' ? "wall" : "floor");
+                    var img = UiKit.Img(gridRoot, $"Cell_{x}_{y}", L.Map[y][x] == '#' ? "wall" : "floor");
                     Place(img, x, y, 0, ox, oy);
                     cells[x, y] = img;
-                    if (Free)
+                    if (Editing)
                     {
                         int cx = x, cy = y;
                         img.raycastTarget = true;
                         img.gameObject.AddComponent<Button>().onClick.AddListener(() => EditCell(cx, cy));
                     }
                 }
-            goalImg = UiKit.Img(gridArea, "Goal", "goal");
+            goalImg = UiKit.Img(gridRoot, "Goal", "goal");
             Place(goalImg, w.GX, w.GY, cellSize * 0.08f, ox, oy);
             sansaiImgs.Clear(); cowImgs.Clear();
-            foreach (var p in w.Sansai) sansaiImgs[p] = UiKit.Img(gridArea, $"Sansai_{p.x}_{p.y}", "sansai");
+            foreach (var p in w.Sansai) sansaiImgs[p] = UiKit.Img(gridRoot, $"Sansai_{p.x}_{p.y}", "sansai");
             foreach (var p in w.Cows.Keys)
             {
-                var img = UiKit.Img(gridArea, $"Cow_{p.x}_{p.y}", "cow");
+                var img = UiKit.Img(gridRoot, $"Cow_{p.x}_{p.y}", "cow");
                 var count = UiKit.Label(img.transform, "Count", "", 16, Color.white, TextAnchor.LowerRight, FontStyle.Bold);
                 ((RectTransform)count.transform).Fill();
                 count.outlineWidth = 0.25f; count.outlineColor = new Color32(28, 44, 110, 255);
@@ -168,7 +243,7 @@ namespace BlockGame
                 cowImgs[p] = (img, count);
             }
             PlaceItems(ox, oy);
-            robotImg = UiKit.Img(gridArea, "Robot", "robot_1");
+            robotImg = UiKit.Img(gridRoot, "Robot", "robot_1");
         }
 
         /// <summary>山菜と牛の絵をマスの上に並べる。</summary>
@@ -188,8 +263,14 @@ namespace BlockGame
         void ToggleStageZoom()
         {
             stageZoomed = !stageZoomed;
+            LayoutStage();
+        }
+
+        /// <summary>ステージ欄の広さ。「おおきく」中と、マップをつくる画面では 横いっぱいに広げる。</summary>
+        void LayoutStage()
+        {
             var rt = (RectTransform)stagePanel.transform;
-            if (stageZoomed)
+            if (stageZoomed || Editing)
             {
                 rt.anchorMin = new Vector2(0, rt.anchorMin.y);
                 rt.offsetMin = new Vector2(UiKit.Margin + UiKit.SideW + UiKit.Gap * 2, rt.offsetMin.y);
@@ -201,6 +282,35 @@ namespace BlockGame
             }
             var label = zoomButton.GetComponentInChildren<TMPro.TextMeshProUGUI>();
             if (label != null) label.text = stageZoomed ? "もどす" : "おおきく";
+        }
+
+        /// <summary>じゆうにつくる の「つくる」「あそぶ」画面の切りかえ。</summary>
+        void ApplyModeUi()
+        {
+            if (modeButton == null)
+            {
+                var sp = levelGoal.transform.parent;
+                modeButton = UiKit.Button(sp, "ModeButton", "", "btn_run", 18, () => SetEditMode(!editMode));
+                modeButton.Size(h: 36);
+                modeButton.transform.SetSiblingIndex(levelGoal.transform.GetSiblingIndex() + 1);
+            }
+            modeButton.gameObject.SetActive(Free);
+            levelGoal.gameObject.SetActive(!Editing);
+            modeButton.SetLabel(editMode ? "できた！ あそぶ ▶" : "◀ マップを つくる");
+            programPanel.SetActive(!Editing && !notesPanel.activeSelf);
+            startButton.transform.parent.gameObject.SetActive(!Editing);
+            speedSlider.transform.parent.gameObject.SetActive(!Editing);
+            LayoutStage();
+        }
+
+        void SetEditMode(bool on)
+        {
+            editMode = on;
+            ApplyModeUi();
+            Msg("", Color.white);
+            RebuildEditorBar();
+            BuildGrid();
+            ResetWorld();
         }
 
         void ComputeCellSize(World w)
@@ -216,10 +326,11 @@ namespace BlockGame
         void LateUpdate()
         {
             if (cells == null || gridArea.rect.size == lastGridSize) return;
+            ApplyGridZoom();
             ComputeCellSize(world);
             float ox = -cellSize * world.W / 2, oy = cellSize * world.H / 2;
             for (int y = 0; y < world.H; y++)
-                for (int x = 0; x < world.W; x++) { Place(cells[x, y], x, y, 0, ox, oy); cells[x, y].raycastTarget = Free; }
+                for (int x = 0; x < world.W; x++) { Place(cells[x, y], x, y, 0, ox, oy); cells[x, y].raycastTarget = Editing; }
             Place(goalImg, world.GX, world.GY, cellSize * 0.08f, ox, oy);
             PlaceItems(ox, oy);
             RefreshWorld();
@@ -263,7 +374,7 @@ namespace BlockGame
             foreach (var b in paletteContent.GetComponentsInChildren<Button>()) b.interactable = idle;
             foreach (var b in programContent.GetComponentsInChildren<Button>()) b.interactable = idle;
             if (editorBar != null) foreach (var b in editorBar.GetComponentsInChildren<Button>()) b.interactable = idle;
-            if (Free && cells != null) foreach (var c in cells) { var cb = c.GetComponent<Button>(); if (cb != null) cb.interactable = idle; }
+            if (Editing && cells != null) foreach (var c in cells) { var cb = c.GetComponent<Button>(); if (cb != null) cb.interactable = idle; }
             int n = Block.CountAll(program);
             blockCountText.text = L.MaxBlocks > 0 ? $"ブロック {n} / {L.MaxBlocks}" : $"ブロック {n} こ";
             blockCountText.color = L.MaxBlocks > 0 && n > L.MaxBlocks ? UiKit.Bad : UiKit.SectionColor;
@@ -380,48 +491,68 @@ namespace BlockGame
         }
 
         // ---------------- じゆうにつくる：マップ編集 ----------------
+        /// <summary>
+        /// じゆうにつくる：マップ編集の道具。スマホの横画面で ステージが小さくならないよう、
+        /// ステージの左に たてに ならべる（ステージの上は ふやさない）。
+        /// </summary>
         void RebuildEditorBar()
         {
             if (editorBar == null)
             {
-                editorBar = UiKit.Node("FreeEditor", gridArea.parent);
-                editorBar.VLayout(4);
-                editorBar.SetSiblingIndex(gridArea.GetSiblingIndex());
+                // ステージ欄を「道具 | ステージ」の横並びにする
+                var parent = gridArea.parent;
+                var row = UiKit.Node("GridRow", parent);
+                row.SetSiblingIndex(gridArea.GetSiblingIndex());
+                var hl = row.HLayout(UiKit.Gap);
+                hl.childForceExpandHeight = true; hl.childAlignment = TextAnchor.UpperLeft;
+                var rle = row.gameObject.AddComponent<LayoutElement>();
+                rle.minHeight = 100; rle.preferredHeight = 360; rle.flexibleHeight = 1;
+                gridArea.SetParent(row, false);
+                gridArea.Size(flexW: 1);
+                gridArea.GetComponent<LayoutElement>().preferredWidth = 0;
+                // ステージは まんなか、道具は みぎ（左のパネルと おなじ はば）
+                editorBar = (RectTransform)UiKit.Img(row, "FreeEditor", "panel").transform;
+                editorBar.SetAsLastSibling();
+                var vl = editorBar.VLayout(6, 12);
+                vl.childAlignment = TextAnchor.UpperCenter;
+                editorBar.Size(UiKit.SideW, flexW: 0);
             }
-            editorBar.gameObject.SetActive(Free);
-            if (!Free) return;
+            editorBar.gameObject.SetActive(Editing);
+            conceptText.gameObject.SetActive(!Free);
+            if (!Editing) return;
             UiKit.Clear(editorBar);
 
-            var r1 = UiKit.Node("Tools", editorBar); r1.HLayout(4); r1.Size(h: UiKit.SmallH);
-            UiKit.Label(r1, "Label", "おく:", 15).Size(40);
-            var r1b = UiKit.Node("Tools2", editorBar); r1b.HLayout(4); r1b.Size(h: UiKit.SmallH);
-            UiKit.Node("Indent", r1b).Size(40);
+            UiKit.Label(editorBar, "Label", "ここに おく", 15, UiKit.SectionColor, TextAnchor.MiddleLeft, FontStyle.Bold).Size(h: 22);
+            const float th = 38;
+            RectTransform pair = null;
             for (int i = 0; i < ToolLabels.Length; i++)
             {
+                if (i % 2 == 0) { pair = UiKit.Node("Tools" + i, editorBar); pair.HLayout(4); pair.Size(h: th); }
                 var t = (Tool)i;
-                UiKit.Button(i < 4 ? r1 : r1b, "Tool_" + t, ToolLabels[i], tool == t ? "btn_on" : "btn", 14,
-                             () => { tool = t; RebuildEditorBar(); RefreshButtons(); }).Size(-1, UiKit.SmallH, 1);
+                UiKit.Button(pair, "Tool_" + t, ToolLabels[i], tool == t ? "btn_on" : "btn", 14,
+                             () => { tool = t; RebuildEditorBar(); RefreshButtons(); }).Size(-1, th, 1);
             }
-            UiKit.Button(r1b, "TurnStart", "むき↻", "btn", 14, () =>
+            var misc = UiKit.Node("Misc", editorBar); misc.HLayout(4); misc.Size(h: th);
+            UiKit.Button(misc, "TurnStart", "むき↻", "btn", 14, () =>
             {
                 freeLevel.StartDir = (freeLevel.StartDir + 1) % 4;
                 ApplyFreeMap(freeLevel.Map);
-            }).Size(-1, UiKit.SmallH, 1);
-
+            }).Size(-1, th, 1);
             int w = freeLevel.Map[0].Length, h = freeLevel.Map.Length;
-            var r2 = UiKit.Node("Size", editorBar); r2.HLayout(4); r2.Size(h: UiKit.SmallH);
+            UiKit.Button(misc, "ClearMap", "まっさら", "btn", 14, () => ApplyFreeMap(FreeStage.Blank(w, h))).Size(-1, th, 1);
+
+            var r2 = UiKit.Node("SizeW", editorBar); r2.HLayout(4); r2.Size(h: th);
             SizeControl(r2, "よこ", w, d => ResizeFree(w + d, h));
-            SizeControl(r2, "たて", h, d => ResizeFree(w, h + d));
-            UiKit.Spacer(r2);
-            UiKit.Button(r2, "ClearMap", "まっさら", "btn", 14, () => ApplyFreeMap(FreeStage.Blank(w, h))).Size(90, UiKit.SmallH);
+            var r3 = UiKit.Node("SizeH", editorBar); r3.HLayout(4); r3.Size(h: th);
+            SizeControl(r3, "たて", h, d => ResizeFree(w, h + d));
         }
 
         void SizeControl(Transform row, string label, int value, System.Action<int> change)
         {
-            UiKit.Label(row, "Label", label, 15).Size(36);
-            UiKit.Button(row, "Minus", "-", "btn", 16, () => change(-1)).Size(UiKit.SmallH, UiKit.SmallH).GetComponent<Button>().interactable = value > FreeStage.MinSize;
-            UiKit.Label(row, "Value", value.ToString(), 16, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold).Size(28);
-            UiKit.Button(row, "Plus", "+", "btn", 16, () => change(1)).Size(UiKit.SmallH, UiKit.SmallH).GetComponent<Button>().interactable = value < FreeStage.MaxSize;
+            UiKit.Label(row, "Label", label, 15).Size(34);
+            UiKit.Button(row, "Minus", "-", "btn", 16, () => change(-1)).Size(36, 36).GetComponent<Button>().interactable = value > FreeStage.MinSize;
+            UiKit.Label(row, "Value", value.ToString(), 16, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold).Size(26);
+            UiKit.Button(row, "Plus", "+", "btn", 16, () => change(1)).Size(36, 36).GetComponent<Button>().interactable = value < FreeStage.MaxSize;
         }
 
         void EditCell(int x, int y)
@@ -627,7 +758,7 @@ namespace BlockGame
         void ShowNotes(bool on)
         {
             notesPanel.SetActive(on);
-            programPanel.SetActive(!on);
+            programPanel.SetActive(!on && !Editing);
             stagePanel.SetActive(!on);
             notesButton.SetSprite(on ? "btn_on" : "btn");
             if (on) RebuildNotes();
