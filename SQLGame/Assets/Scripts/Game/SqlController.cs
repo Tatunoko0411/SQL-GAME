@@ -341,16 +341,16 @@ namespace SqlGame
             UiKit.Section(c, "PointTitle", "ポイント");
             UiKit.Label(c, "Point", ch.Point, 18, new Color(1f, 0.85f, 0.5f));
 
-            var stages = UiKit.Node("Challenges", c); stages.HLayout(UiKit.Gap);
+            var stages = UiKit.Node("Challenges", c); stages.VLayout(UiKit.Gap); // 名前が長いので 1 こずつ たてに ならべる
             foreach (var si in ch.Stages)
             {
                 int idx = si;
                 UiKit.Button(stages, "Challenge", "もんだいに ちょうせん：" + StageData.Stages[si].Title, "btn", 16, () => { stageIndex = idx; SetMode(Mode.Stage); }).Size(h: UiKit.BtnH);
             }
             var nav = UiKit.Node("Nav", c); nav.HLayout(UiKit.Gap);
-            var prev = UiKit.Button(nav, "PrevChapter", "まえの しょう", "btn", 18, () => OpenBook(chapterIndex - 1)).Size(UiKit.BtnW, UiKit.BtnH);
+            var prev = UiKit.Button(nav, "PrevChapter", "まえの しょう", "btn", 18, () => OpenBook(chapterIndex - 1)).Size(220, UiKit.BtnH);
             UiKit.Spacer(nav);
-            var next = UiKit.Button(nav, "NextChapter", "つぎの しょう", "btn", 18, () => OpenBook(chapterIndex + 1)).Size(UiKit.BtnW, UiKit.BtnH);
+            var next = UiKit.Button(nav, "NextChapter", "つぎの しょう", "btn", 18, () => OpenBook(chapterIndex + 1)).Size(220, UiKit.BtnH);
             prev.interactable = chapterIndex > 0;
             next.interactable = chapterIndex < Textbook.Chapters.Count - 1;
             c.parent.parent.GetComponent<ScrollRect>().verticalNormalizedPosition = 1;
