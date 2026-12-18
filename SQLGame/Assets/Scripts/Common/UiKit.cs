@@ -15,13 +15,14 @@ namespace Common
         public const float Margin = 16;   // 画面の端との間隔
         public const float Gap = 8;       // 要素どうしの間隔
         public const int Pad = 16;        // パネル内側の余白
-        public const float BtnH = 44;     // ボタン・入力欄・一覧の行の高さ
-        public const float BtnW = 120;    // 通常ボタンの幅
-        public const float NavW = 150;    // ヘッダーのボタンの幅
-        public const float SmallH = 32;   // 小さいボタンの高さ
-        public const float SmallW = 64;   // 小さいボタンの幅
-        public const float LabelH = 28;   // 見出しの高さ
-        public const float SideW = 340;   // 左パネルの幅
+        public const float BtnH = 52;     // ボタン・入力欄・一覧の行の高さ
+        public const float BtnW = 160;    // 通常ボタンの幅
+        public const float NavW = 170;    // ヘッダーのボタンの幅
+        public const float SmallH = 40;   // 小さいボタンの高さ
+        public const float SmallW = 80;   // 小さいボタンの幅
+        public const float LabelH = 36;   // 見出しの高さ
+        public const float SideW = 400;   // 左パネルの幅
+        public const int MinFont = 25;    // これより小さい文字は作らない（スマホで読めるように）
         public const float HeaderTop = 12;
         public const float ContentTop = HeaderTop + BtnH + 12; // パネルの上端
 
@@ -121,7 +122,7 @@ namespace Common
         {
             var rt = Node(name, parent);
             var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
-            t.font = Font; t.text = text; t.fontSize = size; t.color = color ?? TextColor;
+            t.font = Font; t.text = text; t.fontSize = Mathf.Max(size, MinFont); t.color = color ?? TextColor;
             t.alignment = Align(align); t.fontStyle = Style(style);
             t.textWrappingMode = TextWrappingModes.Normal; t.overflowMode = TextOverflowModes.Overflow;
             t.raycastTarget = false;
@@ -133,9 +134,9 @@ namespace Common
         public static TextMeshProUGUI ShrinkTitle(Transform parent, string name, string text)
         {
             var t = Title(parent, name, text);
-            t.enableAutoSizing = true; t.fontSizeMin = 14; t.fontSizeMax = 26;
+            t.enableAutoSizing = true; t.fontSizeMin = MinFont; t.fontSizeMax = 30;
             t.overflowMode = TextOverflowModes.Truncate;
-            t.Size(-1, 42, 1);
+            t.Size(-1, BtnH, 1);
             t.GetComponent<LayoutElement>().minWidth = 0;
             return t;
         }
@@ -155,6 +156,7 @@ namespace Common
             var cb = b.colors; cb.disabledColor = new Color(0.6f, 0.6f, 0.6f, 0.5f); b.colors = cb;
             var t = Label(img.transform, "Text", label, size, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             ((RectTransform)t.transform).Fill(4);
+            t.textWrappingMode = TextWrappingModes.NoWrap;
             if (onClick != null) b.onClick.AddListener(onClick);
             Se.Attach(b);
             return b;
@@ -178,7 +180,7 @@ namespace Common
             f.textViewport = area;
             f.textComponent = t;
             f.fontAsset = Font;
-            f.pointSize = size;
+            f.pointSize = Mathf.Max(size, MinFont);
             f.richText = false;
             f.lineType = multiline ? TMP_InputField.LineType.MultiLineNewline : TMP_InputField.LineType.SingleLine;
             f.caretColor = Color.white;
@@ -299,9 +301,9 @@ namespace Common
             var texts = new System.Collections.Generic.List<(TextMeshProUGUI t, int c)>();
             Row(parent, "Header", cols.Count, c => cols[c], "head", texts);
             for (int r = 0; r < rows.Count; r++) { var row = rows[r]; Row(parent, "Row" + r, cols.Count, c => fmt(row[c]), "cell", texts); }
-            foreach (var (t, c) in texts) widths[c] = Mathf.Max(widths[c], t.preferredWidth + 20, 56);
-            foreach (var (t, c) in texts) t.transform.parent.Size(widths[c], 30);
-            if (rows.Count == 0) Label(parent, "Empty", "（0 ぎょう）", 16).Size(h: 28);
+            foreach (var (t, c) in texts) widths[c] = Mathf.Max(widths[c], t.preferredWidth + 24, 64);
+            foreach (var (t, c) in texts) t.transform.parent.Size(widths[c], 44);
+            if (rows.Count == 0) Label(parent, "Empty", "（0 ぎょう）", 16).Size(h: LabelH);
         }
 
         static void Row(Transform parent, string name, int n, System.Func<int, string> text, string sprite, System.Collections.Generic.List<(TextMeshProUGUI, int)> texts)
@@ -311,7 +313,7 @@ namespace Common
             for (int c = 0; c < n; c++)
             {
                 var cell = Img(row, "Cell", sprite);
-                var t = Label(cell.transform, "Text", text(c), 16, Color.white, TextAnchor.MiddleLeft, sprite == "head" ? FontStyle.Bold : FontStyle.Normal);
+                var t = Label(cell.transform, "Text", text(c), MinFont, Color.white, TextAnchor.MiddleLeft, sprite == "head" ? FontStyle.Bold : FontStyle.Normal);
                 t.textWrappingMode = TextWrappingModes.NoWrap;
                 ((RectTransform)t.transform).Fill(8);
                 texts.Add((t, c));

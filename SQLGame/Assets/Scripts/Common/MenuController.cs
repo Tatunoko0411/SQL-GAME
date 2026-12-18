@@ -82,10 +82,10 @@ namespace Common
 
         static void Card(Transform parent, string name, string icon, string title, string tag, string desc, out TextMeshProUGUI progress, out Button start)
         {
-            var card = UiKit.Img(parent, name, "panel").Size(440, -1);
+            var card = UiKit.Img(parent, name, "panel").Size(500, -1);
             var cle = card.GetComponent<LayoutElement>(); cle.preferredHeight = 400; cle.flexibleHeight = 0; cle.minHeight = 300;
             card.VLayout(4, 18);
-            var top = UiKit.Node("Top", card.transform); top.HLayout(); top.Size(h: 26);
+            var top = UiKit.Node("Top", card.transform); top.HLayout(); top.Size(h: 36);
             UiKit.Label(top, "Tag", tag, 17, new Color(1f, 0.85f, 0.4f), TextAnchor.MiddleLeft, FontStyle.Bold);
             UiKit.Spacer(top);
             progress = UiKit.Section(top, "Progress", "クリア 0 / 0");

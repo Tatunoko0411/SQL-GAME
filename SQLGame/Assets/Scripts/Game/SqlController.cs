@@ -54,6 +54,8 @@ namespace SqlGame
         public TextMeshProUGUI resultTitle;
         public RectTransform resultContent;
 
+        const float ListRowH = 68; // 一覧の行（長い名前は 2 行になる）
+
         enum Mode { Stage, Book, Free }
         Mode mode = Mode.Stage;
         int stageIndex, chapterIndex;
@@ -112,7 +114,7 @@ namespace SqlGame
             listTitle.gameObject.SetActive(m != Mode.Free);
             listScroll.SetActive(m != Mode.Free);
             dbResetButton.gameObject.SetActive(m == Mode.Free);
-            dbTitle.text = m == Mode.Free ? "データベース（かえた ものは のこるよ）" : "データベース";
+            dbTitle.text = "データベース";
             if (m == Mode.Stage) LoadStage(stageIndex);
             ShowResult(null, null);
             RebuildList();
@@ -134,6 +136,7 @@ namespace SqlGame
                     var b = UiKit.Button(listContent, "Stage" + (i + 1), StageData.Stages[i].Title + (cleared.Contains(i) ? "  クリア" : ""),
                                          i == stageIndex ? "btn_on" : "btn", 17, () => LoadStage(idx)).MarkDecide().Size(h: UiKit.BtnH);
                     var t = b.GetComponentInChildren<TextMeshProUGUI>(); t.alignment = TextAlignmentOptions.Left;
+                    t.textWrappingMode = TextWrappingModes.Normal; b.Size(h: ListRowH);
                     if (cleared.Contains(i)) t.color = new Color(1f, 0.95f, 0.3f);
                 }
             }
@@ -144,7 +147,8 @@ namespace SqlGame
                 {
                     int idx = i;
                     var b = UiKit.Button(listContent, "Chapter" + i, Textbook.Chapters[i].Title, i == chapterIndex ? "btn_on" : "btn", 17, () => OpenBook(idx)).Size(h: UiKit.BtnH);
-                    b.GetComponentInChildren<TextMeshProUGUI>().alignment = TextAlignmentOptions.Left;
+                    var t = b.GetComponentInChildren<TextMeshProUGUI>(); t.alignment = TextAlignmentOptions.Left;
+                    t.textWrappingMode = TextWrappingModes.Normal; b.Size(h: ListRowH);
                 }
             }
         }
@@ -157,7 +161,7 @@ namespace SqlGame
             foreach (var n in db.Order)
             {
                 string name = n;
-                UiKit.Button(tableTabs, "Tab_" + n, n, n == viewTable ? "btn_on" : "btn", 17, () => { viewTable = name; RebuildDb(); }).Size(-1, UiKit.SmallH + 4, 1);
+                UiKit.Button(tableTabs, "Tab_" + n, n, n == viewTable ? "btn_on" : "btn", UiKit.MinFont, () => { viewTable = name; RebuildDb(); }).Size(-1, UiKit.SmallH + 4, 1).GetComponentInChildren<TextMeshProUGUI>().textWrappingMode = TextWrappingModes.NoWrap;
             }
             var t = db.Get(viewTable);
             columnsText.text = "れつ: " + string.Join(", ", t.Columns);
@@ -210,7 +214,7 @@ namespace SqlGame
                 if (s < 0) break;
                 int e = tpl.IndexOf("]]", s, StringComparison.Ordinal);
                 string ans = tpl.Substring(s + 2, e - s - 2);
-                var f = UiKit.Input(line, "Blank" + parts.Count(p => p.field != null), "", 22).Size(Mathf.Max(80, ans.Length * 16 + 50), UiKit.BtnH - 4);
+                var f = UiKit.Input(line, "Blank" + parts.Count(p => p.field != null), "", 22).Size(Mathf.Max(100, ans.Length * 22 + 50), UiKit.BtnH - 4);
                 parts.Add((null, ans, f));
                 pos = e + 2;
             }
@@ -391,7 +395,7 @@ namespace SqlGame
             var left = UiKit.LeftColumn(canvas);
             ctl.listTitle = UiKit.Section(left, "ListTitle", "ステージの いちらん");
             var list = UiKit.Scroll(left, "ListScroll", "panel", false);
-            list.parent.parent.Size(h: 4 * (UiKit.BtnH + UiKit.Gap) + 28, flexH: 1).GetComponent<LayoutElement>().minHeight = 2 * (UiKit.BtnH + UiKit.Gap) + 28;
+            list.parent.parent.Size(h: 2 * (ListRowH + UiKit.Gap) + 28, flexH: 0);
             ctl.listScroll = list.parent.parent.gameObject;
             ctl.listContent = list;
             var dbHead = UiKit.Node("DbHeader", left); dbHead.HLayout(UiKit.Gap); dbHead.Size(h: UiKit.SmallH);
@@ -409,19 +413,19 @@ namespace SqlGame
 
             var sp = UiKit.Img(right, "StagePanel", "panel"); sp.VLayout(UiKit.Gap, UiKit.Pad);
             ctl.stagePanel = sp.gameObject;
-            ctl.stageTitle = UiKit.Title(sp.transform, "StageTitle", "ステージの なまえ", 24).Size(h: 32);
+            ctl.stageTitle = UiKit.Title(sp.transform, "StageTitle", "ステージの なまえ", 24).Size(h: 40);
             ctl.stageDesc = UiKit.Label(sp.transform, "StageDesc", "説明");
             var code = UiKit.Img(sp.transform, "CodeBox", "code"); code.VLayout(UiKit.Gap / 2, 12);
             ctl.codeBox = (RectTransform)code.transform;
             var btns = UiKit.Node("Buttons", sp.transform); btns.HLayout(UiKit.Gap); btns.Size(h: UiKit.BtnH);
-            ctl.runButton = UiKit.Button(btns, "RunButton", "やってみる", "btn_run").Size(UiKit.BtnW, UiKit.BtnH);
-            ctl.hintButton = UiKit.Button(btns, "HintButton", "ヒント").Size(UiKit.BtnW, UiKit.BtnH);
-            ctl.bookButton = UiKit.Button(btns, "BookButton", "きょうかしょ").Size(UiKit.BtnW, UiKit.BtnH);
-            ctl.answerButton = UiKit.Button(btns, "AnswerButton", "こたえを みる").Size(UiKit.BtnW, UiKit.BtnH);
-            ctl.clearButton = UiKit.Button(btns, "ClearButton", "やりなおす").Size(UiKit.BtnW, UiKit.BtnH);
+            ctl.runButton = UiKit.Button(btns, "RunButton", "やってみる", "btn_run").Size(140, UiKit.BtnH);
+            ctl.hintButton = UiKit.Button(btns, "HintButton", "ヒント").Size(100, UiKit.BtnH);
+            ctl.bookButton = UiKit.Button(btns, "BookButton", "きょうかしょ").Size(170, UiKit.BtnH);
+            ctl.answerButton = UiKit.Button(btns, "AnswerButton", "こたえを みる").Size(190, UiKit.BtnH);
+            ctl.clearButton = UiKit.Button(btns, "ClearButton", "やりなおす").Size(140, UiKit.BtnH);
             UiKit.Spacer(btns);
-            ctl.prevButton = UiKit.Button(btns, "PrevButton", "まえへ").Size(UiKit.BtnW * 0.75f, UiKit.BtnH);
-            ctl.nextButton = UiKit.Button(btns, "NextButton", "つぎへ").Size(UiKit.BtnW * 0.75f, UiKit.BtnH);
+            ctl.prevButton = UiKit.Button(btns, "PrevButton", "まえへ").Size(90, UiKit.BtnH);
+            ctl.nextButton = UiKit.Button(btns, "NextButton", "つぎへ").Size(90, UiKit.BtnH);
             ctl.hintText = UiKit.Label(sp.transform, "HintText", "ヒント", 18, new Color(1f, 0.85f, 0.5f));
             ctl.messageText = UiKit.Label(sp.transform, "MessageText", "メッセージ", 20, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
             ctl.sqlText = UiKit.Label(sp.transform, "SqlText", "", 16);
@@ -438,7 +442,7 @@ namespace SqlGame
             ctl.freePanel = fp.gameObject;
             UiKit.Title(fp.transform, "Title", "フリーSQL モード", 24);
             UiKit.Label(fp.transform, "Desc", "すきな SQL を かいて やってみよう。つかえる ことば: SELECT / INSERT / UPDATE / DELETE, WHERE, JOIN, LEFT JOIN, GROUP BY, HAVING, ORDER BY, LIMIT, DISTINCT, LIKE, IN, BETWEEN, COUNT/SUM/AVG/MIN/MAX", 16);
-            ctl.freeInput = UiKit.Input(fp.transform, "FreeInput", "", 20, true).Size(h: 120);
+            ctl.freeInput = UiKit.Input(fp.transform, "FreeInput", "", 20, true).Size(h: 140);
             var frow = UiKit.Node("Buttons", fp.transform); frow.HLayout(UiKit.Gap); frow.Size(h: UiKit.BtnH);
             ctl.freeRunButton = UiKit.Button(frow, "FreeRunButton", "やってみる", "btn_run").Size(UiKit.BtnW, UiKit.BtnH);
             ctl.freeMessage = UiKit.Label(fp.transform, "FreeMessage", "", 20, UiKit.Info, TextAnchor.MiddleLeft, FontStyle.Bold);

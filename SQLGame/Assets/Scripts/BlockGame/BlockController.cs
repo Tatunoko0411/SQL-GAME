@@ -253,7 +253,7 @@ namespace BlockGame
             foreach (var kv in cowImgs)
             {
                 Place(kv.Value.img, kv.Key.x, kv.Key.y, cellSize * 0.04f, ox, oy);
-                kv.Value.count.fontSize = Mathf.Max(11, cellSize * 0.26f);
+                kv.Value.count.fontSize = Mathf.Max(UiKit.MinFont, cellSize * 0.26f);
             }
         }
 
@@ -291,7 +291,7 @@ namespace BlockGame
             {
                 var sp = levelGoal.transform.parent;
                 modeButton = UiKit.Button(sp, "ModeButton", "", "btn_run", 18, () => SetEditMode(!editMode));
-                modeButton.Size(h: 36);
+                modeButton.Size(h: UiKit.BtnH);
                 modeButton.transform.SetSiblingIndex(levelGoal.transform.GetSiblingIndex() + 1);
             }
             modeButton.gameObject.SetActive(Free);
@@ -522,8 +522,8 @@ namespace BlockGame
             if (!Editing) return;
             UiKit.Clear(editorBar);
 
-            UiKit.Label(editorBar, "Label", "ここに おく", 15, UiKit.SectionColor, TextAnchor.MiddleLeft, FontStyle.Bold).Size(h: 22);
-            const float th = 38;
+            UiKit.Label(editorBar, "Label", "ここに おく", 15, UiKit.SectionColor, TextAnchor.MiddleLeft, FontStyle.Bold).Size(h: UiKit.LabelH);
+            const float th = 46;
             RectTransform pair = null;
             for (int i = 0; i < ToolLabels.Length; i++)
             {
@@ -549,10 +549,10 @@ namespace BlockGame
 
         void SizeControl(Transform row, string label, int value, System.Action<int> change)
         {
-            UiKit.Label(row, "Label", label, 15).Size(34);
-            UiKit.Button(row, "Minus", "-", "btn", 16, () => change(-1)).Size(36, 36).GetComponent<Button>().interactable = value > FreeStage.MinSize;
-            UiKit.Label(row, "Value", value.ToString(), 16, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold).Size(26);
-            UiKit.Button(row, "Plus", "+", "btn", 16, () => change(1)).Size(36, 36).GetComponent<Button>().interactable = value < FreeStage.MaxSize;
+            UiKit.Label(row, "Label", label, 15).Size(80);
+            UiKit.Button(row, "Minus", "-", "btn", 16, () => change(-1)).Size(52, 46).GetComponent<Button>().interactable = value > FreeStage.MinSize;
+            UiKit.Label(row, "Value", value.ToString(), 16, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold).Size(44);
+            UiKit.Button(row, "Plus", "+", "btn", 16, () => change(1)).Size(52, 46).GetComponent<Button>().interactable = value < FreeStage.MaxSize;
         }
 
         void EditCell(int x, int y)
@@ -609,7 +609,7 @@ namespace BlockGame
         {
             UiKit.Clear(programContent);
             blockImages.Clear();
-            var hat = UiKit.Img(programContent, "Hat", "block", CHat).Size(240, UiKit.BtnH - 4);
+            var hat = UiKit.Img(programContent, "Hat", "block", CHat).Size(300, UiKit.BtnH - 4);
             var ht = UiKit.Label(hat.transform, "Text", "スタートしたとき", 18, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
             ((RectTransform)ht.transform).Fill(12);
             DrawList(program, 0);
@@ -629,7 +629,7 @@ namespace BlockGame
                 Slot(b.Body, depth + 1);
                 if (b.Type == BlockType.IfWall)
                 {
-                    Cap(depth, "ちがうなら", ColorOf(b.Type), 34);
+                    Cap(depth, "ちがうなら", ColorOf(b.Type), 44);
                     DrawList(b.Else, depth + 1);
                     Slot(b.Else, depth + 1);
                 }
@@ -648,7 +648,7 @@ namespace BlockGame
         void Row(List<Block> list, int i, int depth)
         {
             var b = list[i];
-            var row = Line(depth, 42);
+            var row = Line(depth, UiKit.BtnH);
             var img = UiKit.Img(row, "Block_" + b.Type, "block", ColorOf(b.Type));
             img.HLayout(4).padding = new RectOffset(12, 12, 4, 4);
             img.Size(h: UiKit.BtnH - 4);
@@ -657,7 +657,7 @@ namespace BlockGame
             {
                 Bold(img.transform, "くりかえす");
                 UiKit.Button(img.transform, "Minus", "-", "btn", 16, () => { b.Count = Mathf.Max(1, b.Count - 1); RebuildProgram(); }).Size(UiKit.SmallH, UiKit.SmallH - 4);
-                Bold(img.transform, b.Count.ToString()).Size(34).alignment = TextAlignmentOptions.Center;
+                Bold(img.transform, b.Count.ToString()).Size(44).alignment = TextAlignmentOptions.Center;
                 UiKit.Button(img.transform, "Plus", "+", "btn", 16, () => { b.Count = Mathf.Min(20, b.Count + 1); RebuildProgram(); }).Size(UiKit.SmallH, UiKit.SmallH - 4);
                 Bold(img.transform, "かい");
             }
@@ -684,7 +684,7 @@ namespace BlockGame
         {
             Button btn = null;
             btn = UiKit.Button(parent, "Cond", Block.CondLabel(b.Cond) + " ▼", "btn", 16, () => OpenCondMenu(btn.GetComponent<RectTransform>(), b));
-            btn.Size(116, UiKit.SmallH - 4);
+            btn.Size(180, UiKit.SmallH);
         }
 
         void OpenCondMenu(RectTransform anchor, Block b)
@@ -699,7 +699,7 @@ namespace BlockGame
             bi.color = new Color(0, 0, 0, 0.01f);
             blocker.gameObject.AddComponent<Button>().onClick.AddListener(() => Destroy(blocker.gameObject));
 
-            const float itemH = 34f, w = 150f;
+            const float itemH = 48f, w = 220f;
             var list = UiKit.Node("List", blocker);
             list.anchorMin = list.anchorMax = list.pivot = new Vector2(0, 1);
             var corners = new Vector3[4];
@@ -737,17 +737,17 @@ namespace BlockGame
         void Cap(int depth, string text, Color c, float h)
         {
             var row = Line(depth, h);
-            var img = UiKit.Img(row, "Cap", "block", c).Size(text == "" ? 120 : 160, h);
+            var img = UiKit.Img(row, "Cap", "block", c).Size(text == "" ? 120 : 200, h);
             if (text != "") ((RectTransform)Bold(img.transform, text).transform).Fill(12);
         }
 
         void Slot(List<Block> list, int depth)
         {
-            var row = Line(depth, 32);
+            var row = Line(depth, UiKit.SmallH);
             row.GetComponent<HorizontalLayoutGroup>().padding.left = depth * 30 + 8;
             bool on = target == list;
-            UiKit.Button(row, "Slot", on ? "ここに ついか（えらんでいるよ）" : "ここに ついか", on ? "btn_on" : "btn", 14,
-                         () => { target = list; RebuildProgram(); }).Size(200, UiKit.SmallH);
+            UiKit.Button(row, "Slot", on ? "ここに ついか ◀" : "ここに ついか", on ? "btn_on" : "btn", 14,
+                         () => { target = list; RebuildProgram(); }).Size(280, UiKit.SmallH);
         }
 
         static Color ColorOf(BlockType t) =>
@@ -792,7 +792,7 @@ namespace BlockGame
             ctl.backButton = UiKit.Button(header, "BackButton", "メニューへ").Size(UiKit.NavW, UiKit.BtnH);
             UiKit.ShrinkTitle(header, "Title", "ブロックで プログラミング");
             ctl.progressText = UiKit.Label(header, "ProgressText", "クリア 0 / 10", 18, null, TextAnchor.MiddleRight).Size(UiKit.NavW);
-            ctl.notesButton = UiKit.Button(header, "NotesButton", "かんがえかたノート").Size(UiKit.NavW, UiKit.BtnH);
+            ctl.notesButton = UiKit.Button(header, "NotesButton", "かんがえかたノート").Size(250, UiKit.BtnH);
             ctl.settingsButton = SettingsPanel.AddHeaderButton(header);
 
             // 左: パレットとステージ一覧
@@ -805,7 +805,7 @@ namespace BlockGame
             UiKit.Section(left, "LevelTitle", "ステージ");
             ctl.levelContent = UiKit.Scroll(left, "LevelScroll", "panel", false);
             var lv = ctl.levelContent.parent.parent.Size(flexH: 1);
-            lv.GetComponent<LayoutElement>().minHeight = 90;
+            lv.GetComponent<LayoutElement>().minHeight = 110;
 
             // 中央: プログラム
             var center = UiKit.Node("ProgramPanel", canvas).Anchor(0, 0, split, 1, colX, m, g, top);
@@ -827,25 +827,25 @@ namespace BlockGame
             var sp = UiKit.Img(right, "StagePanel", "panel").Size(flexH: 1);
             sp.VLayout(g, UiKit.Pad);
             ctl.stagePanel = right.gameObject;
-            ctl.levelTitle = UiKit.Title(sp.transform, "LevelTitle", "ステージの なまえ", 24).Size(h: 32);
-            ctl.levelGoal = UiKit.Label(sp.transform, "LevelGoal", "やること").Size(h: 26);
+            ctl.levelTitle = UiKit.Title(sp.transform, "LevelTitle", "ステージの なまえ", 24).Size(h: 40);
+            ctl.levelGoal = UiKit.Label(sp.transform, "LevelGoal", "やること").Size(h: 34);
             ctl.gridArea = UiKit.Node("GridArea", sp.transform);
             // ステージの大きさは空いている高さに合わせて自動で変わる（スマホ対応）
             var gle = ctl.gridArea.gameObject.AddComponent<LayoutElement>();
             gle.minHeight = 100; gle.preferredHeight = 360; gle.flexibleHeight = 1;
             var bt = UiKit.Node("Buttons", sp.transform); bt.HLayout(g); bt.Size(h: UiKit.BtnH);
-            ctl.startButton = UiKit.Button(bt, "StartButton", "スタート", "btn_run").Size(-1, UiKit.BtnH, 1);
-            ctl.stepButton = UiKit.Button(bt, "StepButton", "1ステップ").Size(-1, UiKit.BtnH, 1);
-            ctl.resetButton = UiKit.Button(bt, "ResetButton", "リセット").Size(-1, UiKit.BtnH, 1);
-            ctl.zoomButton = UiKit.Button(bt, "ZoomButton", "おおきく").Size(-1, UiKit.BtnH, 1);
+            ctl.startButton = UiKit.Button(bt, "StartButton", "スタート", "btn_run").Size(108, UiKit.BtnH, 1);
+            ctl.stepButton = UiKit.Button(bt, "StepButton", "1ステップ").Size(148, UiKit.BtnH, 1);
+            ctl.resetButton = UiKit.Button(bt, "ResetButton", "リセット").Size(130, UiKit.BtnH, 1);
+            ctl.zoomButton = UiKit.Button(bt, "ZoomButton", "おおきく").Size(108, UiKit.BtnH, 1);
             var spd = UiKit.Node("Speed", sp.transform); spd.HLayout(g); spd.Size(h: UiKit.LabelH);
-            UiKit.Label(spd, "Label", "はやさ", 16).Size(48);
+            UiKit.Label(spd, "Label", "はやさ", 16).Size(90);
             ctl.speedSlider = UiKit.Slider(spd, "SpeedSlider", 0.1f, 1f, 0.65f).Size(-1, 24, 1);
             ctl.messageText = UiKit.Label(sp.transform, "MessageText", "", 18, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
-            ctl.messageText.gameObject.AddComponent<LayoutElement>().minHeight = 24;
+            ctl.messageText.gameObject.AddComponent<LayoutElement>().minHeight = 34;
             ctl.nextLevelButton = UiKit.Button(sp.transform, "NextLevelButton", "つぎの ステージへ", "btn_run").Size(h: UiKit.BtnH);
             ctl.conceptText = UiKit.Label(sp.transform, "ConceptText", "まなぶ こと", 16, new Color(1f, 0.88f, 0.55f));
-            ctl.conceptText.gameObject.AddComponent<LayoutElement>().minHeight = 42;
+            ctl.conceptText.gameObject.AddComponent<LayoutElement>().minHeight = 60;
             ctl.hintButton = UiKit.Button(sp.transform, "HintButton", "ヒントを みる", "btn", 16).Size(h: UiKit.SmallH);
             ctl.hintText = UiKit.Label(sp.transform, "HintText", "ヒント", 16, UiKit.Info);
 
@@ -853,7 +853,7 @@ namespace BlockGame
             var np = UiKit.Node("NotesPanel", canvas).Anchor(0, 0, 1, 1, colX, m, m, top);
             np.HLayout(g * 2).childForceExpandHeight = true;
             ctl.notesPanel = np.gameObject;
-            var nl = UiKit.Img(np, "NotesList", "panel").Size(240, flexH: 1);
+            var nl = UiKit.Img(np, "NotesList", "panel").Size(400, flexH: 1);
             nl.VLayout(g, UiKit.Pad);
             ctl.notesList = (RectTransform)nl.transform;
             var nb = UiKit.Img(np, "NotesBody", "panel").Size(flexW: 1, flexH: 1);
@@ -865,7 +865,7 @@ namespace BlockGame
             ctl.notesPrev = UiKit.Button(nav, "PrevButton", "まえへ").Size(UiKit.BtnW, UiKit.BtnH);
             ctl.notesNext = UiKit.Button(nav, "NextButton", "つぎへ").Size(UiKit.BtnW, UiKit.BtnH);
             UiKit.Spacer(nav);
-            ctl.notesClose = UiKit.Button(nav, "CloseButton", "ステージに もどる", "btn_run").Size(UiKit.NavW + 30, UiKit.BtnH);
+            ctl.notesClose = UiKit.Button(nav, "CloseButton", "ステージに もどる", "btn_run").Size(260, UiKit.BtnH);
             ctl.notesPanel.SetActive(false);
             return ctl;
         }
